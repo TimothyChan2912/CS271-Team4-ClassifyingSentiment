@@ -1,7 +1,4 @@
 {
-  "method_id": "B1",
-  "emoji_mode": "raw",
-  "trained_on": "all 798 dev posts",
   "config": {
     "data_version": "youtube-comments-sentiment",
     "split": "splits/split.csv",
@@ -31,6 +28,12 @@
       "tol": 1e-06
     }
   },
+  "emoji_mode": "raw",
+  "dev_fingerprint": "959e3b0e7c90967111329ae3786e2348d10c7780d8b7e0d3d34eb85888993992",
+  "trained_on": "all 798 dev posts",
+  "checkpoint": "C:\\Users\\John\\Documents\\GitHub\\CS271-Team4-ClassifyingSentiment\\checkpoints\\b1\\raw.joblib",
+  "evaluated": "newly trained model",
+  "method_id": "B1",
   "partition": "test",
   "n": 200,
   "macro_f1": 0.5209911153587484,

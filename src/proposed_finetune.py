@@ -7,11 +7,12 @@ class-weighted cross-entropy loss; class weights are computed on the training
 rows only. Configuration: configs/proposed_finetune.json.
 
 Commands (run from the repo root):
-    python src/proposed_finetune.py cv          # learning-rate grid on dev, 5 folds x 3 seeds
-    python src/proposed_finetune.py ablation    # emoji ablation on dev at the selected setting
+    python src/proposed_finetune.py cv --train       # learning-rate grid on dev, 5 folds x 3 seeds
+    python src/proposed_finetune.py ablation --train # emoji ablation on dev at the selected setting
     FINAL_EVAL=1 python src/proposed_finetune.py final
-        # train on all dev with the selected setting (3 seeds, each emoji mode),
-        # predict the test partition once, save the seed-42 checkpoint
+        # evaluate saved weights for every requested seed and emoji mode
+    FINAL_EVAL=1 python src/proposed_finetune.py final --train
+        # force fresh training on all dev and save every final checkpoint
     FINAL_EVAL=1 python src/proposed_finetune.py eval-checkpoint --path checkpoints/proposed_raw_seed42
         # score saved parameters on test without retraining
 
@@ -32,12 +33,12 @@ import pandas as pd
 if __package__:
     from .data_io import load_dev, load_test
     from .emoji_processing import convert_emojis_to_text, remove_emojis
-    from .metrics import LABELS, binary_pos_neg_accuracy, cv_report, score
+    from .metrics import LABELS, align_predictions, binary_pos_neg_accuracy, cv_report, score
     from .training_progress import TrainingProgress, training_run_counts
 else:
     from data_io import load_dev, load_test
     from emoji_processing import convert_emojis_to_text, remove_emojis
-    from metrics import LABELS, binary_pos_neg_accuracy, cv_report, score
+    from metrics import LABELS, align_predictions, binary_pos_neg_accuracy, cv_report, score
     from training_progress import TrainingProgress, training_run_counts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +102,61 @@ def load_pretrained(cfg):
         cfg["model_name"], num_labels=len(LABELS),
         id2label={i: lab for i, lab in enumerate(LABELS)}, label2id=LABEL2ID, **kw)
     return tok, model
+
+
+def checkpoint_path(mode, seed):
+    return CKPT / f"proposed_{mode}_seed{seed}"
+
+
+def checkpoint_record(path):
+    """Check for usable checkpoint files without loading model weights."""
+    path = Path(path)
+    if not any((path / name).is_file() for name in ("model.safetensors", "pytorch_model.bin")):
+        raise ValueError(f"{path}: model weights are missing")
+    if not (path / "config.json").is_file():
+        raise ValueError(f"{path}: model config.json is missing")
+    if not (path / "tokenizer.json").is_file() and not all(
+            (path / name).is_file() for name in ("vocab.json", "merges.txt")):
+        raise ValueError(f"{path}: tokenizer files are missing")
+    record = json.loads((path / "training_record.json").read_text())
+    if (not isinstance(record, dict)
+            or not {"seed", "emoji_mode", "learning_rate", "config"}.issubset(record)
+            or record["emoji_mode"] not in EMOJI
+            or not isinstance(record["config"], dict)
+            or "max_length" not in record["config"]):
+        raise ValueError(f"{path}: training_record.json is incomplete or invalid")
+    return record
+
+
+def require_final_checkpoints(cfg, seeds=None, modes=None):
+    """Validate the complete requested set before running any evaluation."""
+    errors = []
+    for mode in [cfg["emoji_mode"], *(cfg["ablation_emoji_modes"] if modes is None else modes)]:
+        for seed in seeds or cfg["seeds"]:
+            path = checkpoint_path(mode, seed)
+            try:
+                record = checkpoint_record(path)
+                if record["emoji_mode"] != mode or record["seed"] != seed:
+                    raise ValueError(f"{path}: saved seed or emoji mode does not match the requested model")
+            except (OSError, ValueError) as exc:
+                errors.append(str(exc))
+    if errors:
+        sys.exit("Saved proposed-model weights are missing or incomplete:\n  "
+                 + "\n  ".join(errors)
+                 + "\nProvide the required checkpoints or rerun with --train to train and save them.")
+
+
+def load_checkpoint(path, device):
+    try:
+        record = checkpoint_record(path)
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        tok = AutoTokenizer.from_pretrained(path, local_files_only=True)
+        model = AutoModelForSequenceClassification.from_pretrained(
+            path, local_files_only=True).to(device).eval()
+    except (OSError, ValueError, RuntimeError) as exc:
+        sys.exit(f"Cannot load saved checkpoint {path}: {exc}\n"
+                 "Provide a complete checkpoint or run final --train to train and save weights.")
+    return tok, model, record
 
 
 # ------------------------------------------------------------ train / predict
@@ -240,6 +296,9 @@ def select(grid, tolerance):
 
 # ----------------------------------------------------------------- commands
 def cmd_cv(cfg, args, device, **fns):
+    if not args.train:
+        sys.exit("Cross-validation fits new models; rerun with --train. "
+                 "Use run_all.py --proposed to reuse saved development results.")
     dev = load_dev()
     lrs = args.lrs or cfg["learning_rates"]
     seeds = args.seeds or cfg["seeds"]
@@ -264,11 +323,14 @@ def cmd_cv(cfg, args, device, **fns):
 def selected_lr():
     path = OUT / "cv_grid.json"
     if not path.exists():
-        sys.exit("Run `python src/proposed_finetune.py cv` first; it selects the learning rate.")
+        sys.exit("Run `python src/proposed_finetune.py cv --train` first; it selects the learning rate.")
     return json.loads(path.read_text())["selected_learning_rate"]
 
 
 def cmd_ablation(cfg, args, device, **fns):
+    if not args.train:
+        sys.exit("Development ablations fit new models; rerun with --train. "
+                 "Use run_all.py --proposed to reuse saved development results.")
     dev, lr = load_dev(), selected_lr()
     seeds = args.seeds or cfg["seeds"]
     modes = args.modes or cfg["ablation_emoji_modes"]
@@ -286,6 +348,25 @@ def cmd_ablation(cfg, args, device, **fns):
     return summary
 
 
+def validate_saved_dev(cfg):
+    """Reuse out-of-fold predictions; final weights cannot produce held-out dev scores."""
+    dev = load_dev()
+    try:
+        grid = json.loads((OUT / "cv_grid.json").read_text())
+        lr = grid["selected_learning_rate"]
+        if set(grid["grid"][f"{lr:g}"]["seeds"]) != set(cfg["seeds"]):
+            raise ValueError("saved development seeds do not match the configuration")
+        for mode in [cfg["emoji_mode"], *cfg["ablation_emoji_modes"]]:
+            subdir = "cv" if mode == cfg["emoji_mode"] else "ablation"
+            for seed in cfg["seeds"]:
+                path = OUT / subdir / f"P_{mode}_lr{lr:g}_seed{seed}_predictions.csv"
+                align_predictions(pd.read_csv(path), dev)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        sys.exit(f"Cannot reuse saved proposed-model development results: {exc}\n"
+                 "Provide results for the current split or rerun with --proposed --train.")
+    print("Reusing saved proposed-model development predictions (no proposed-model training).")
+
+
 def score_test(test, probs, meta, name):
     FINAL_OUT.mkdir(parents=True, exist_ok=True)
     preds = prediction_frame(test, probs, fold=-1)
@@ -299,44 +380,51 @@ def score_test(test, probs, meta, name):
 
 
 def cmd_final(cfg, args, device, train_fn=train_model, predict_fn=predict_probs):
-    test = load_test()  # raises unless FINAL_EVAL=1
-    dev, lr = load_dev(), selected_lr()
     seeds = args.seeds or cfg["seeds"]
-    modes = args.modes or cfg["ablation_emoji_modes"]
-    progress = TrainingProgress(training_run_counts(cfg, seeds=seeds, modes=modes)["final"])
+    modes = cfg["ablation_emoji_modes"] if args.modes is None else args.modes
+    if not args.train:
+        require_final_checkpoints(cfg, seeds=seeds, modes=modes)
+    test = load_test()  # raises unless FINAL_EVAL=1
+    if args.train:
+        dev, lr = load_dev(), selected_lr()
+        progress = TrainingProgress(training_run_counts(cfg, seeds=seeds, modes=modes)["final"])
     for mode in [cfg["emoji_mode"], *modes]:
         for seed in seeds:
-            progress.start(f"P-{mode}, lr={lr:g}, seed={seed}, final training on all dev posts")
-            started = perf_counter()
-            tok, model, log = train_fn(dev.text.map(EMOJI[mode]).tolist(), dev.sentiment.tolist(),
-                                       cfg, lr, seed, device)
-            train_time = perf_counter() - started
-            probs = predict_fn(tok, model, test.text.map(EMOJI[mode]).tolist(), cfg, device)
-            name = f"P_{mode}_seed{seed}"
-            score_test(test, probs, {"method_id": f"P-{mode}", "run_id": name, "seed": seed,
-                                     "learning_rate": lr, "emoji_mode": mode,
-                                     "trained_on": f"all {len(dev)} dev posts", "config": cfg,
-                                     "train_log": log, "train_seconds": round(train_time, 1),
-                                     "hardware": hardware(device), "versions": versions()}, name)
-            if mode == cfg["emoji_mode"] and seed == seeds[0] and hasattr(model, "save_pretrained"):
-                path = CKPT / f"proposed_{mode}_seed{seed}"
+            path = checkpoint_path(mode, seed)
+            if args.train:
+                progress.start(f"P-{mode}, lr={lr:g}, seed={seed}, final training on all dev posts")
+                started = perf_counter()
+                tok, model, log = train_fn(dev.text.map(EMOJI[mode]).tolist(), dev.sentiment.tolist(),
+                                           cfg, lr, seed, device)
+                record = {"learning_rate": lr, "seed": seed, "emoji_mode": mode, "config": cfg,
+                          "trained_on": f"all {len(dev)} dev posts", "train_log": log,
+                          "train_seconds": round(perf_counter() - started, 1)}
                 model.save_pretrained(path)
                 tok.save_pretrained(path)
-                (path / "training_record.json").write_text(json.dumps(
-                    {"learning_rate": lr, "seed": seed, "emoji_mode": mode, "config": cfg,
-                     "train_log": log}, indent=2))
+                (path / "training_record.json").write_text(json.dumps(record, indent=2) + "\n")
                 print(f"Saved checkpoint to {path}")
+                meta = record
+            else:
+                print(f"Loading saved checkpoint from {path} (no retraining)", flush=True)
+                tok, model, record = load_checkpoint(path, device)
+                meta = {"learning_rate": record["learning_rate"], "seed": seed, "emoji_mode": mode,
+                        "config": record["config"], "evaluated": "saved checkpoint, no retraining"}
+                if "trained_on" in record:
+                    meta["trained_on"] = record["trained_on"]
+            probs = predict_fn(tok, model, test.text.map(EMOJI[mode]).tolist(), record["config"], device)
+            name = f"P_{mode}_seed{seed}"
+            score_test(test, probs, {**meta, "method_id": f"P-{mode}", "run_id": name,
+                                     "checkpoint": str(path),
+                                     "hardware": hardware(device), "versions": versions()}, name)
             del model
 
 
 def cmd_eval_checkpoint(cfg, args, device):
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    test = load_test()
     path = Path(args.path)
-    record = json.loads((path / "training_record.json").read_text())
-    tok = AutoTokenizer.from_pretrained(path)
-    model = AutoModelForSequenceClassification.from_pretrained(path).to(device).eval()
-    probs = predict_probs(tok, model, test.text.map(EMOJI[record["emoji_mode"]]).tolist(), cfg, device)
+    test = load_test()
+    tok, model, record = load_checkpoint(path, device)
+    probs = predict_probs(tok, model, test.text.map(EMOJI[record["emoji_mode"]]).tolist(),
+                          record["config"], device)
     return score_test(test, probs, {"method_id": f"P-{record['emoji_mode']}", "seed": record["seed"],
                                     "evaluated": "saved checkpoint, no retraining",
                                     "checkpoint": str(path), "hardware": hardware(device)},
@@ -351,7 +439,14 @@ def main(argv=None):
     ap.add_argument("--modes", nargs="+", choices=["removed", "described"])
     ap.add_argument("--device", default="auto")
     ap.add_argument("--path", help="checkpoint folder for eval-checkpoint")
+    ap.add_argument("--train", action="store_true",
+                    help="force fresh proposed-model training; final otherwise requires saved weights")
     args = ap.parse_args(argv)
+    if args.command == "eval-checkpoint":
+        if not args.path:
+            ap.error("eval-checkpoint requires --path")
+        if args.train:
+            ap.error("eval-checkpoint only evaluates saved weights; use final --train to retrain")
     cfg = json.loads(CONFIG.read_text())
     device = pick_device(args.device)
     print(f"device={device}", flush=True)

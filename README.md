@@ -61,6 +61,7 @@ Run everything from the repository root.
 python run_all.py                       # first 10,000 raw comments
 python run_all.py --datasize 20000      # first 20,000 raw comments
 python run_all.py --datasize 1000 --skip-b2  # smaller CPU-only baseline run
+python run_all.py --skip-b2 --train         # force fresh B1 development training
 ```
 
 Every run cleans the selected input, regenerates and verifies the deterministic
@@ -68,6 +69,10 @@ Every run cleans the selected input, regenerates and verifies the deterministic
 folds. A sample too small to represent all three classes in the split/folds stops
 with a request to increase `--datasize`. `--remake-split` is still accepted
 for compatibility, but split regeneration is now automatic.
+
+B1 reuses saved development predictions by default. Missing results or results
+that do not match the current configuration/split are regenerated automatically.
+Add `--train` to force fresh B1 cross-validation, including both emoji ablations.
 
 | Step | Command | Output |
 |---|---|---|
@@ -99,6 +104,41 @@ conditions, run:
 python run_all.py --datasize 10000 --proposed --final
 ```
 
+Proposed-model training is **opt-in**. Without `--train`, this command reuses saved
+development predictions and loads the final weights from
+`checkpoints/proposed_<emoji_mode>_seed<seed>/`. Each checkpoint includes the model,
+tokenizer, and `training_record.json`. Missing or incomplete required checkpoints
+stop the run before data preparation, with instructions to provide the weights or
+use `--train`. Development predictions must match the current data split.
+
+To force fresh proposed-model cross-validation, emoji ablations, and final training:
+
+```bash
+python run_all.py --datasize 10000 --proposed --final --train
+```
+
+Training saves **every final seed and emoji variant** (nine checkpoints with the
+default configuration). Earlier runs saved only `proposed_raw_seed42`; that single
+checkpoint is sufficient for `eval-checkpoint`, but the full study needs all nine.
+Checkpoints are local files excluded from Git.
+
+To evaluate just the existing seed-42 checkpoint in PowerShell:
+
+```powershell
+$env:FINAL_EVAL = "1"
+python src/proposed_finetune.py eval-checkpoint --path checkpoints/proposed_raw_seed42
+```
+
+The standalone `src/proposed_finetune.py final` command also loads saved weights by
+default; add `--train` to force retraining. Its `cv` and `ablation` commands require
+`--train` because they fit models for each development fold. `run_all.py --proposed`
+without `--train` instead validates and reuses their saved out-of-fold predictions.
+The flag also forces B1 retraining. B1 automatically trains when its saved models
+or development results are missing or stale; the proposed model still requires
+explicit `--train` when its weights are missing. B2 uses its pretrained zero-shot
+weights. With `--final --train` and no `--proposed`, the proposed models use the
+previously selected learning rate while B1 reruns its development and final fits.
+
 `evidence/run_summary.csv` contains nine rows: B1, B2, and proposed, each
 with `raw` (emojis kept), `removed`, and `described` (English emoji names).
 The companion JSON includes the same rows, grouped class counts, the selected
@@ -122,7 +162,7 @@ IDs, labels, and folds; incomplete seed sets are rejected.
 
 Without `--final`, test metrics remain blank while evaluation class counts are
 still included. Without `--proposed`, proposed results remain blank unless the
-final-training route is requested. `--skip-b2` leaves B2 results blank and skips
+final-evaluation route is requested. `--skip-b2` leaves B2 results blank and skips
 its ablations. Final evaluation now evaluates both baseline ablations as well.
 Rebuild the report from existing predictions with `python src/run_summary.py`,
 adding the same `--proposed` / `--skip-b2` flags; to include test results, add
@@ -138,22 +178,39 @@ split generation and checks, and B1. B1 was also verified with Python 3.13.7 on 
 
 Run the focused checks with `python -m unittest discover -s tests -v`.
 The fixed settings are in `configs/baseline_logreg.json`.
-A fresh pipeline is fitted on four dev folds and scored on the fifth for each
-of the five saved folds. A convergence warning stops the run.
+When development results are missing/stale or `--train` is supplied, a fresh
+pipeline is fitted on four dev folds and scored on the fifth for each of the five
+saved folds. Otherwise the saved predictions and metrics are reused. IDs, labels,
+folds, emoji mode, configuration, and probabilities are checked before reuse;
+newly generated results also record a fingerprint of development text and labels.
+A convergence warning stops a new fit.
+
+Final evaluation saves the complete TF-IDF vocabulary/IDF values and logistic
+regression classifier as `checkpoints/b1/raw.joblib`, `removed.joblib`, and
+`described.joblib`. It loads matching saved pipelines by default and automatically
+trains/saves any missing or stale pipeline on all development posts. A change to
+the development data, folds, or configuration invalidates the cached pipeline.
+These checkpoints are excluded from Git. Fold models are not saved; development
+evaluation reuses the out-of-fold predictions instead.
+
+`--train` is supported by `run_all.py`, `src/baseline_logreg.py`,
+`src/run_b1_emoji_ablation.py`, and `src/final_eval.py`. It forces fresh fits for the
+B1 stages that each command runs. `src/final_eval.py --aggregate-only` only rebuilds
+the result tables from predictions and performs no model training or loading.
 
 B1 writes directly to `evidence/`, producing `b1_logreg_predictions.csv`
 (one held-out prediction per dev comment, with `p_negative`, `p_neutral`, and `p_positive`)
 and `b1_logreg_metrics.json` (shared
 pooled/per-fold metrics, evaluation count, configuration, data/split identifiers,
-runtime, CPU information, and output paths). Each run replaces these two files,
-matching B2's output layout. Reports use B2's `pooled` and `per_fold_macro_f1*` fields.
+runtime, CPU information, and output paths). A fresh development run replaces
+these two files. Reports use B2's `pooled` and `per_fold_macro_f1*` fields.
 
 The additional `binary_pos_neg_vs_B0` diagnostic uses the same shared scorer as
 B2. It excludes true-neutral posts, compares the positive and negative
 probabilities (ties predict negative), and reports accuracy over the positive
 and negative development comments. The three-class predictions and primary macro-F1 remain unchanged.
 The Stanford 83% result is historical context on different data, not a directly
-comparable benchmark. `python src/baseline_logreg.py` regenerates the predictions,
+comparable benchmark. `python src/baseline_logreg.py --train` regenerates the predictions,
 probabilities, and metrics from the five saved development folds.
 
 Loader clarification: `load_dev` reads the cleaned Parquet file internally,

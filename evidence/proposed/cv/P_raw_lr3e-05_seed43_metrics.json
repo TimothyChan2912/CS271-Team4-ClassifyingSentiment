@@ -173,7 +173,7 @@
       }
     ]
   },
-  "runtime_seconds": 77.4,
+  "runtime_seconds": 72.4,
   "hardware": "Windows 11, AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD, device=cuda",
   "versions": {
     "python": "3.13.7",

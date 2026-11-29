@@ -1,11 +1,16 @@
 
+import argparse
 import json
 import platform
 from pathlib import Path
 from time import perf_counter
 
-from baseline_logreg import run_cv
-from data_io import load_dev
+if __package__:
+    from .baseline_logreg import dev_fingerprint, reuse_saved_dev, run_cv
+    from .data_io import load_dev
+else:
+    from baseline_logreg import dev_fingerprint, reuse_saved_dev, run_cv
+    from data_io import load_dev
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,7 +18,10 @@ CONFIG = ROOT / "configs" / "baseline_logreg.json"
 OUTPUT = ROOT / "evidence" / "ablations" / "b1"
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="B1 emoji ablations with cached development predictions.")
+    parser.add_argument("--train", action="store_true", help="force fresh cross-validation for both ablations")
+    args = parser.parse_args(argv)
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     dev = load_dev()
 
@@ -25,6 +33,10 @@ def main():
     }
 
     for mode, condition_name in conditions.items():
+        prediction_file = OUTPUT / f"{condition_name}_predictions.csv"
+        metrics_file = OUTPUT / f"{condition_name}_metrics.json"
+        if not args.train and reuse_saved_dev(dev, config, prediction_file, metrics_file, mode):
+            continue
 
         method_id = f"B1-{condition_name.upper()}"
 
@@ -40,15 +52,6 @@ def main():
 
         runtime = perf_counter() - started
 
-        filename_prefix = condition_name
-
-        prediction_file = (
-            OUTPUT / f"{filename_prefix}_predictions.csv"
-        )
-        metrics_file = (
-            OUTPUT / f"{filename_prefix}_metrics.json"
-        )
-
         predictions.to_csv(prediction_file, index=False)
 
         results = {
@@ -60,6 +63,7 @@ def main():
             "cross_validation": "5-fold stratified",
             "test_exposure": "none",
             "config": config,
+            "dev_fingerprint": dev_fingerprint(dev),
             "primary_metric": {
                 "name": "macro_f1",
                 "value": report["pooled"]["macro_f1"],

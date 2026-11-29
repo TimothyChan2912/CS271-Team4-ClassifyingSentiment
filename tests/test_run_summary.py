@@ -170,8 +170,10 @@ class RunSummaryTests(unittest.TestCase):
         for mode, marker in [("raw", "😀"), ("removed", None), ("described", "grinning face")]:
             with self.subTest(mode=mode), \
                     patch("src.baseline_logreg.make_model", return_value=model), \
+                    patch("src.baseline_logreg.CHECKPOINTS", self.evidence / "checkpoints"), \
+                    patch("src.baseline_logreg.joblib.dump"), \
                     patch("src.final_eval.save") as save:
-                run_b1(self.dev, self.test, mode)
+                run_b1(self.dev, self.test, mode, train=True)
                 trained = model.fit.call_args.args[0].tolist()
                 evaluated = model.predict_proba.call_args.args[0].tolist()
                 for texts in [trained, evaluated]:
