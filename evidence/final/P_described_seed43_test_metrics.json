@@ -1,10 +1,7 @@
 {
-  "method_id": "P-described",
-  "run_id": "P_described_seed43",
-  "seed": 43,
   "learning_rate": 3e-05,
+  "seed": 43,
   "emoji_mode": "described",
-  "trained_on": "all 798 dev posts",
   "config": {
     "model_name": "cardiffnlp/twitter-roberta-base-sentiment",
     "revision": "daefdd1f6ae931839bce4d0f3db0a1a4265cd50f",
@@ -33,6 +30,7 @@
     ],
     "tie_tolerance": 0.005
   },
+  "trained_on": "all 798 dev posts",
   "train_log": [
     {
       "epoch": 1,
@@ -51,7 +49,10 @@
       "train_loss": 0.16373
     }
   ],
-  "train_seconds": 18.1,
+  "train_seconds": 17.0,
+  "method_id": "P-described",
+  "run_id": "P_described_seed43",
+  "checkpoint": "C:\\Users\\John\\Documents\\GitHub\\CS271-Team4-ClassifyingSentiment\\checkpoints\\proposed_described_seed43",
   "hardware": "Windows 11, AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD, device=cuda",
   "versions": {
     "python": "3.13.7",

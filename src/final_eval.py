@@ -1,12 +1,14 @@
 """Final, one-time evaluation on the protected test partition.
 
 Run only after every setting is chosen on development data:
-    FINAL_EVAL=1 python src/proposed_finetune.py final   # P and its ablations
+    FINAL_EVAL=1 python src/proposed_finetune.py final   # saved P weights and its ablations
+        # add --train to force fresh final training and save all checkpoints
     FINAL_EVAL=1 python src/final_eval.py                # B1, B2, then the combined table
     python src/final_eval.py --aggregate-only            # rebuild the table from saved predictions
 
-B1 is refit on all development posts with its fixed configuration. B2 is the
-same zero-shot checkpoint as before. Results go to evidence/final/.
+B1 loads its saved pipeline or fits and saves it when missing/stale; --train
+forces a refit on all development posts. B2 uses its zero-shot checkpoint.
+Results go to evidence/final/.
 
 Error bars: 95% bootstrap intervals over test posts (2,000 resamples, seed 0).
 For methods with several training seeds, each resample averages macro-F1 across
@@ -19,6 +21,7 @@ import json
 import os
 import re
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 import pandas as pd
@@ -63,19 +66,18 @@ def save(name, test, probs, meta):
     print(f"{name}: test macro-F1 {result['macro_f1']:.4f} | accuracy {result['accuracy']:.4f}")
 
 
-def run_b1(dev, test, emoji_mode="raw"):
+def run_b1(dev, test, emoji_mode="raw", train=False):
     if __package__:
-        from .baseline_logreg import CONFIG, make_model
+        from .baseline_logreg import CONFIG, load_or_train_final
     else:
-        from baseline_logreg import CONFIG, make_model
+        from baseline_logreg import CONFIG, load_or_train_final
     config = json.loads(CONFIG.read_text())
     transform = EMOJI[emoji_mode]
-    model = make_model(config).fit(dev.text.map(transform), dev.sentiment)
+    model, info = load_or_train_final(dev, config, emoji_mode, force_train=train)
     probs = model.predict_proba(test.text.map(transform))
     order = [list(model.classes_).index(lab) for lab in LABELS]
     name = "B1" if emoji_mode == "raw" else f"B1_{emoji_mode}"
-    save(name, test, probs[:, order], {"method_id": name.replace("_", "-"), "emoji_mode": emoji_mode,
-                                     "trained_on": f"all {len(dev)} dev posts", "config": config})
+    save(name, test, probs[:, order], {**info, "method_id": name.replace("_", "-")})
 
 
 def run_b2(test, device, emoji_mode="raw"):
@@ -130,9 +132,27 @@ def aggregate(methods=None, test=None):
     runs = load_runs(methods=methods, test=test)
     assert runs, "no test predictions in evidence/final/"
     n = len(next(iter(runs.values()))[0])
+    total = N_BOOT * sum(len(frames) for frames in runs.values())
+    print(f"Computing 95% bootstrap confidence intervals: {N_BOOT:,} resamples per method, "
+          f"{len(runs)} methods, {n:,} test posts.", flush=True)
+    last_report = perf_counter()
     rng = np.random.default_rng(BOOT_SEED)
     boot_idx = rng.integers(0, n, size=(N_BOOT, n))
-    boots = {m: np.array([mean_f1(fr, i) for i in boot_idx]) for m, fr in runs.items()}
+    boots, completed = {}, 0
+    for method_number, (method, frames) in enumerate(runs.items(), 1):
+        print(f"  Bootstrap method {method_number}/{len(runs)}: {method} "
+              f"({len(frames)} prediction sets)", flush=True)
+        values = np.empty(N_BOOT)
+        for sample_number, idx in enumerate(boot_idx, 1):
+            values[sample_number - 1] = mean_f1(frames, idx)
+            completed += len(frames)
+            now = perf_counter()
+            if now - last_report >= 5 or sample_number == N_BOOT:
+                print(f"    {sample_number:,}/{N_BOOT:,} resamples | "
+                      f"{completed / total:.0%} overall", flush=True)
+                last_report = now
+        boots[method] = values
+    print("Bootstrap complete. Building final results...", flush=True)
 
     rows = []
     for method, frames in runs.items():
@@ -179,14 +199,18 @@ def main(argv=None):
     ap.add_argument("--aggregate-only", action="store_true")
     ap.add_argument("--skip-b2", action="store_true")
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--train", action="store_true",
+                    help="force B1 retraining; otherwise load saved models or train if missing/stale")
     args = ap.parse_args(argv)
+    if args.aggregate_only and args.train:
+        ap.error("--train cannot be combined with --aggregate-only")
     methods = [method for method in ROLES if not (args.skip_b2 and method.startswith("B2"))]
     test = None
     if not args.aggregate_only:
         test = load_test()  # raises unless FINAL_EVAL=1
         dev = load_dev()
         for mode in EMOJI:
-            run_b1(dev, test, mode)
+            run_b1(dev, test, mode, train=args.train)
             if not args.skip_b2:
                 run_b2(test, args.device, mode)
     return aggregate(methods=methods, test=test)

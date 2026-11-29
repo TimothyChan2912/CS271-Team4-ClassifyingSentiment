@@ -35,6 +35,7 @@
       "tol": 1e-06
     }
   },
+  "dev_fingerprint": "959e3b0e7c90967111329ae3786e2348d10c7780d8b7e0d3d34eb85888993992",
   "primary_metric": {
     "name": "macro_f1",
     "value": 0.552274730376856,
@@ -88,7 +89,7 @@
     "n": 525,
     "accuracy": 0.7619047619047619
   },
-  "runtime_seconds": 1.1478559999995923,
+  "runtime_seconds": 1.2721825000007811,
   "hardware": "CPU: AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD",
   "outputs": {
     "predictions": "C:\\Users\\John\\Documents\\GitHub\\CS271-Team4-ClassifyingSentiment\\evidence\\ablations\\b1\\emoji-described_predictions.csv",

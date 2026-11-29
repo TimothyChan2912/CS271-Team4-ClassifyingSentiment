@@ -140,6 +140,7 @@ class BaselineTests(unittest.TestCase):
 
     def test_run_all_invokes_b1_and_optional_b2(self):
         for options, size in [([], 10000), (["--skip-b2"], 10000),
+                              (["--skip-b2", "--train"], 10000),
                               (["--datasize", "2000"], 2000),
                               (["--datasize", "500", "--skip-b2", "--remake-split"], 500)]:
             with self.subTest(options=options), \
@@ -148,9 +149,11 @@ class BaselineTests(unittest.TestCase):
                         returncode=0, stdout="", stderr="")) as launch, \
                     patch("builtins.open", mock_open()), redirect_stdout(StringIO()):
                 runpy.run_path(str(ROOT / "run_all.py"), run_name="__main__")
+            train_args = ["--train"] if "--train" in options else []
             expected = [["src/data_cleaning.py", "--datasize", str(size)],
-                        ["src/make_split.py"], ["src/check_split.py"], ["src/baseline_logreg.py"],
-                        ["src/run_b1_emoji_ablation.py"]]
+                        ["src/make_split.py"], ["src/check_split.py"],
+                        ["src/baseline_logreg.py", *train_args],
+                        ["src/run_b1_emoji_ablation.py", *train_args]]
             if "--skip-b2" not in options:
                 expected.append(["src/baseline_tweeteval.py"])
                 expected.append(["src/run_b2_emoji_ablation.py"])
@@ -158,19 +161,21 @@ class BaselineTests(unittest.TestCase):
             self.assertEqual([call.args[0][1:] for call in launch.call_args_list], expected)
 
     def test_run_all_full_report_includes_proposed_and_guarded_test_results(self):
-        with patch.object(sys, "argv", ["run_all.py", "--proposed", "--final"]), \
+        with patch.object(sys, "argv", ["run_all.py", "--proposed", "--final", "--train"]), \
                 patch("subprocess.run", return_value=SimpleNamespace(
                     returncode=0, stdout="", stderr="")) as launch, \
                 patch("builtins.open", mock_open()), redirect_stdout(StringIO()):
             runpy.run_path(str(ROOT / "run_all.py"), run_name="__main__")
         commands = [call.args[0][1:] for call in launch.call_args_list]
-        self.assertIn(["src/proposed_finetune.py", "cv"], commands)
-        self.assertIn(["src/proposed_finetune.py", "ablation"], commands)
-        self.assertIn(["src/proposed_finetune.py", "final"], commands)
+        self.assertIn(["src/baseline_logreg.py", "--train"], commands)
+        self.assertIn(["src/run_b1_emoji_ablation.py", "--train"], commands)
+        self.assertIn(["src/proposed_finetune.py", "cv", "--train"], commands)
+        self.assertIn(["src/proposed_finetune.py", "ablation", "--train"], commands)
+        self.assertIn(["src/proposed_finetune.py", "final", "--train"], commands)
         summary = next(call for call in launch.call_args_list if "src/run_summary.py" in call.args[0])
         self.assertEqual(summary.args[0][1:], ["src/run_summary.py", "--proposed", "--final"])
         self.assertEqual(summary.kwargs["env"]["FINAL_EVAL"], "1")
-        self.assertLess(commands.index(["src/final_eval.py"]), commands.index(summary.args[0][1:]))
+        self.assertLess(commands.index(["src/final_eval.py", "--train"]), commands.index(summary.args[0][1:]))
 
     def test_run_all_rejects_invalid_datasize_before_starting_work(self):
         from contextlib import redirect_stderr
