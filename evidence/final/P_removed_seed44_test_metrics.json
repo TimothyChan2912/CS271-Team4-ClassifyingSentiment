@@ -1,5 +1,5 @@
 {
-  "learning_rate": 3e-05,
+  "learning_rate": 1e-05,
   "seed": 44,
   "emoji_mode": "removed",
   "config": {
@@ -18,8 +18,6 @@
     "max_grad_norm": 1.0,
     "class_weight": "balanced",
     "seeds": [
-      42,
-      43,
       44
     ],
     "n_folds": 5,
@@ -30,26 +28,27 @@
     ],
     "tie_tolerance": 0.005
   },
-  "trained_on": "all 798 dev posts",
+  "trained_on": "all 7809 dev posts",
   "train_log": [
     {
       "epoch": 1,
-      "train_loss": 0.78567
+      "train_loss": 0.6962
     },
     {
       "epoch": 2,
-      "train_loss": 0.5081
+      "train_loss": 0.5533
     },
     {
       "epoch": 3,
-      "train_loss": 0.29568
+      "train_loss": 0.43869
     },
     {
       "epoch": 4,
-      "train_loss": 0.16023
+      "train_loss": 0.35605
     }
   ],
-  "train_seconds": 17.1,
+  "dev_fingerprint": "dbac44d08c91b3e2d400d480fdef9cd131a497b686b7434e596539494eb04ffe",
+  "train_seconds": 176.8,
   "method_id": "P-removed",
   "run_id": "P_removed_seed44",
   "checkpoint": "C:\\Users\\John\\Documents\\GitHub\\CS271-Team4-ClassifyingSentiment\\checkpoints\\proposed_removed_seed44",
@@ -60,13 +59,13 @@
     "transformers": "5.22.1"
   },
   "partition": "test",
-  "n": 200,
-  "macro_f1": 0.7344607598646299,
-  "accuracy": 0.735,
+  "n": 2197,
+  "macro_f1": 0.6805018647146396,
+  "accuracy": 0.6795630405097861,
   "per_class_f1": {
-    "negative": 0.7571428571428571,
-    "neutral": 0.7175572519083969,
-    "positive": 0.7286821705426356
+    "negative": 0.6947819871336669,
+    "neutral": 0.6658725431804645,
+    "positive": 0.6808510638297872
   },
   "confusion_matrix": {
     "labels": [
@@ -76,24 +75,24 @@
     ],
     "rows_true_cols_pred": [
       [
-        53,
-        8,
-        6
+        486,
+        159,
+        65
       ],
       [
-        10,
-        47,
-        11
+        125,
+        559,
+        102
       ],
       [
-        10,
-        8,
-        47
+        78,
+        175,
+        448
       ]
     ]
   },
   "binary_pos_neg_vs_B0": {
-    "n": 132,
-    "accuracy": 0.8181818181818182
+    "n": 1411,
+    "accuracy": 0.8221119773210489
   }
 }

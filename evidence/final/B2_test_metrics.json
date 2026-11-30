@@ -6,20 +6,20 @@
   "revision_requested": "daefdd1f6ae931839bce4d0f3db0a1a4265cd50f",
   "model_commit": "daefdd1f6ae931839bce4d0f3db0a1a4265cd50f",
   "device": "cuda",
-  "posts_truncated_at_128_tokens": 3,
+  "posts_truncated_at_128_tokens": 33,
   "versions": {
     "python": "3.13.7",
     "torch": "2.15.0+cu134",
     "transformers": "5.22.1"
   },
   "partition": "test",
-  "n": 200,
-  "macro_f1": 0.687290665641617,
-  "accuracy": 0.685,
+  "n": 2197,
+  "macro_f1": 0.6501360588500981,
+  "accuracy": 0.6458807464724624,
   "per_class_f1": {
-    "negative": 0.7441860465116279,
-    "neutral": 0.64,
-    "positive": 0.6776859504132231
+    "negative": 0.648493543758967,
+    "neutral": 0.6133637921187892,
+    "positive": 0.688550840672538
   },
   "confusion_matrix": {
     "labels": [
@@ -29,24 +29,24 @@
     ],
     "rows_true_cols_pred": [
       [
-        48,
-        16,
-        3
+        452,
+        237,
+        21
       ],
       [
-        8,
-        48,
-        12
+        152,
+        537,
+        97
       ],
       [
-        6,
-        18,
-        41
+        80,
+        191,
+        430
       ]
     ]
   },
   "binary_pos_neg_vs_B0": {
-    "n": 132,
-    "accuracy": 0.803030303030303
+    "n": 1411,
+    "accuracy": 0.8214032600992204
   }
 }

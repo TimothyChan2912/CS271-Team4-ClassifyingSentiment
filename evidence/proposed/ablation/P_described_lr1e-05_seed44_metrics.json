@@ -1,0 +1,182 @@
+{
+  "method_id": "P-described",
+  "run_id": "P_described_lr1e-05_seed44",
+  "partition": "dev",
+  "test_exposure": "none",
+  "learning_rate": 1e-05,
+  "seed": 44,
+  "dev_fingerprint": "dbac44d08c91b3e2d400d480fdef9cd131a497b686b7434e596539494eb04ffe",
+  "emoji_mode": "described",
+  "config": {
+    "model_name": "cardiffnlp/twitter-roberta-base-sentiment",
+    "revision": "daefdd1f6ae931839bce4d0f3db0a1a4265cd50f",
+    "max_length": 128,
+    "batch_size": 16,
+    "epochs": 4,
+    "learning_rates": [
+      1e-05,
+      2e-05,
+      3e-05
+    ],
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "class_weight": "balanced",
+    "seeds": [
+      44
+    ],
+    "n_folds": 5,
+    "emoji_mode": "raw",
+    "ablation_emoji_modes": [
+      "removed",
+      "described"
+    ],
+    "tie_tolerance": 0.005
+  },
+  "pooled": {
+    "n": 7809,
+    "macro_f1": 0.7356558053530221,
+    "accuracy": 0.741964400051223,
+    "per_class_f1": {
+      "negative": 0.7162346521145976,
+      "neutral": 0.6846955128205128,
+      "positive": 0.8060372511239563
+    },
+    "confusion_matrix": {
+      "labels": [
+        "negative",
+        "neutral",
+        "positive"
+      ],
+      "rows_true_cols_pred": [
+        [
+          1575,
+          362,
+          177
+        ],
+        [
+          445,
+          1709,
+          393
+        ],
+        [
+          264,
+          374,
+          2510
+        ]
+      ]
+    }
+  },
+  "per_fold_macro_f1": {
+    "0": 0.7302950402088334,
+    "1": 0.7295995329754529,
+    "2": 0.7351080695976308,
+    "3": 0.7404561382889557,
+    "4": 0.7428917791399047
+  },
+  "per_fold_macro_f1_mean": 0.7356701120421556,
+  "per_fold_macro_f1_std": 0.0059396494432264624,
+  "binary_pos_neg_vs_B0": {
+    "n": 5262,
+    "accuracy": 0.8747624477385024
+  },
+  "train_log": {
+    "0": [
+      {
+        "epoch": 1,
+        "train_loss": 0.70294
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.55363
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.43751
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.36188
+      }
+    ],
+    "1": [
+      {
+        "epoch": 1,
+        "train_loss": 0.69916
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.55352
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.43734
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.36244
+      }
+    ],
+    "2": [
+      {
+        "epoch": 1,
+        "train_loss": 0.69198
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.55386
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.43578
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.35828
+      }
+    ],
+    "3": [
+      {
+        "epoch": 1,
+        "train_loss": 0.6972
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.55668
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.43963
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.36207
+      }
+    ],
+    "4": [
+      {
+        "epoch": 1,
+        "train_loss": 0.70205
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.55904
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.43964
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.36447
+      }
+    ]
+  },
+  "runtime_seconds": 725.1,
+  "hardware": "Windows 11, AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD, device=cuda",
+  "versions": {
+    "python": "3.13.7",
+    "torch": "2.15.0+cu134",
+    "transformers": "5.22.1"
+  }
+}

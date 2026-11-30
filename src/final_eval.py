@@ -4,11 +4,14 @@ Run only after every setting is chosen on development data:
     FINAL_EVAL=1 python src/proposed_finetune.py final   # saved P weights and its ablations
         # add --train to force fresh final training and save all checkpoints
     FINAL_EVAL=1 python src/final_eval.py                # B1, B2, then the combined table
-    python src/final_eval.py --aggregate-only            # rebuild the table from saved predictions
+    FINAL_EVAL=1 python src/final_eval.py --aggregate-only  # rebuild from saved predictions
 
 B1 loads its saved pipeline or fits and saves it when missing/stale; --train
 forces a refit on all development posts. B2 uses its zero-shot checkpoint.
 Results go to evidence/final/.
+Aggregation uses the seeds in configs/proposed_finetune.json; --seeds overrides
+that selection. Unselected seed files are ignored, while every selected file
+must exist and match the current test partition, including in --aggregate-only.
 
 Error bars: 95% bootstrap intervals over test posts (2,000 resamples, seed 0).
 For methods with several training seeds, each resample averages macro-F1 across
@@ -19,7 +22,6 @@ methods.
 import argparse
 import json
 import os
-import re
 from pathlib import Path
 from time import perf_counter
 
@@ -38,6 +40,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 FINAL = ROOT / "evidence" / "final"
+PROPOSED_CONFIG = ROOT / "configs" / "proposed_finetune.json"
 N_BOOT, BOOT_SEED = 2000, 0
 ROLES = {"B1": "simple baseline (TF-IDF + logistic regression)",
          "B1-removed": "B1 with emojis removed",
@@ -94,29 +97,41 @@ def run_b2(test, device, emoji_mode="raw"):
                             "trained_on": "nothing (zero-shot)", **info})
 
 
-def load_runs(methods=None, test=None):
-    """{method_id: [prediction frames, one per seed]} from evidence/final/."""
+def selected_seeds(seeds=None):
+    seeds = json.loads(PROPOSED_CONFIG.read_text())["seeds"] if seeds is None else seeds
+    if (not seeds or any(type(seed) is not int or seed < 0 for seed in seeds)
+            or len(seeds) != len(set(seeds))):
+        raise ValueError("Proposed seeds must be a nonempty list of unique nonnegative integers.")
+    return list(seeds)
+
+
+def load_runs(methods=None, test=None, seeds=None):
+    """Load exactly the requested methods/seeds and validate all required files."""
+    methods = list(ROLES) if methods is None else list(methods)
+    unknown = set(methods) - set(ROLES)
+    if unknown:
+        raise ValueError(f"Unknown final-evaluation methods: {sorted(unknown)}")
+    seeds = selected_seeds(seeds) if any(method.startswith("P-") for method in methods) else []
+    paths = {
+        method: ([FINAL / f"P_{method[2:]}_seed{seed}_test_predictions.csv" for seed in seeds]
+                 if method.startswith("P-") else
+                 [FINAL / f"{method.replace('-', '_')}_test_predictions.csv"])
+        for method in methods}
+    missing = [str(path) for files in paths.values() for path in files if not path.is_file()]
+    if missing:
+        raise ValueError("Missing required final predictions; refusing to average a subset: "
+                         + ", ".join(missing)
+                         + ". Generate these results or select the intended seeds with --seeds.")
+    test = load_test() if test is None else test
     runs = {}
-    for path in sorted(FINAL.glob("*_test_predictions.csv")):
-        stem = path.name.replace("_test_predictions.csv", "")
-        if stem in ("B1", "B2"):
-            method = stem
-        elif re.fullmatch(r"B[12]_(removed|described)", stem):
-            method = stem.replace("_", "-")
-        elif m := re.fullmatch(r"P_(raw|removed|described)_seed\d+", stem):
-            method = f"P-{m.group(1)}"
-        else:
-            continue  # e.g. checkpoint re-evaluations, reported separately
-        if methods is not None and method not in methods:
-            continue
-        frame = pd.read_csv(path).sort_values("id").reset_index(drop=True)
-        if test is None:
-            test = frame[["id", "y_true"]].rename(columns={"y_true": "sentiment"})
-        try:
-            frame = align_predictions(frame, test)
-        except ValueError as exc:
-            raise ValueError(f"{path}: {exc}") from exc
-        runs.setdefault(method, []).append(frame)
+    for method, files in paths.items():
+        runs[method] = []
+        for path in files:
+            try:
+                frame = align_predictions(pd.read_csv(path), test)
+            except ValueError as exc:
+                raise ValueError(f"{path}: {exc}") from exc
+            runs[method].append(frame)
     return runs
 
 
@@ -128,8 +143,10 @@ def mean_f1(frames, idx=None):
     return float(np.mean(vals))
 
 
-def aggregate(methods=None, test=None):
-    runs = load_runs(methods=methods, test=test)
+def aggregate(methods=None, test=None, seeds=None):
+    methods = list(ROLES) if methods is None else list(methods)
+    seeds = selected_seeds(seeds) if any(method.startswith("P-") for method in methods) else []
+    runs = load_runs(methods=methods, test=test, seeds=seeds)
     assert runs, "no test predictions in evidence/final/"
     n = len(next(iter(runs.values()))[0])
     total = N_BOOT * sum(len(frames) for frames in runs.values())
@@ -186,6 +203,7 @@ def aggregate(methods=None, test=None):
     (FINAL / "test_results.json").write_text(json.dumps(
         {"error_bars": f"95% bootstrap over test posts, {N_BOOT} resamples, seed {BOOT_SEED}; "
                        "seed_sd is the SD of macro-F1 across training seeds",
+         "proposed_seeds": seeds,
          "results": table.to_dict("records"), "paired_differences": diffs}, indent=2) + "\n")
     print(table[["method", "n_seeds", "macro_f1", "seed_sd", "ci95_low", "ci95_high",
                  "accuracy", "f1_neutral"]].to_string(index=False))
@@ -199,21 +217,22 @@ def main(argv=None):
     ap.add_argument("--aggregate-only", action="store_true")
     ap.add_argument("--skip-b2", action="store_true")
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--seeds", type=int, nargs="+",
+                    help="proposed-model seeds to aggregate (default: configured seeds)")
     ap.add_argument("--train", action="store_true",
                     help="force B1 retraining; otherwise load saved models or train if missing/stale")
     args = ap.parse_args(argv)
     if args.aggregate_only and args.train:
         ap.error("--train cannot be combined with --aggregate-only")
     methods = [method for method in ROLES if not (args.skip_b2 and method.startswith("B2"))]
-    test = None
+    test = load_test()  # validate against the current split even when only aggregating
     if not args.aggregate_only:
-        test = load_test()  # raises unless FINAL_EVAL=1
         dev = load_dev()
         for mode in EMOJI:
             run_b1(dev, test, mode, train=args.train)
             if not args.skip_b2:
                 run_b2(test, args.device, mode)
-    return aggregate(methods=methods, test=test)
+    return aggregate(methods=methods, test=test, seeds=args.seeds)
 
 
 if __name__ == "__main__":

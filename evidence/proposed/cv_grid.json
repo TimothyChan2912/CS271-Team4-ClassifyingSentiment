@@ -4,53 +4,48 @@
   "grid": {
     "1e-05": {
       "seeds": [
-        42,
-        43,
         44
       ],
-      "mean_cv_macro_f1": 0.6722503721887696,
-      "sd_across_seeds": 0.002764419718203717,
-      "mean_fold_sd": 0.046749884428083976,
-      "pooled_macro_f1_mean": 0.6726674766241879,
+      "mean_cv_macro_f1": 0.7385444557616008,
+      "sd_across_seeds": 0.0,
+      "mean_fold_sd": 0.006092721706981634,
+      "pooled_macro_f1_mean": 0.7385086616073698,
       "per_class_f1_mean": {
-        "negative": 0.7097540129707781,
-        "neutral": 0.58735253296322,
-        "positive": 0.7208958839385655
+        "negative": 0.7174265216385096,
+        "neutral": 0.6912939297124601,
+        "positive": 0.80680553347114
       }
     },
     "2e-05": {
       "seeds": [
-        42,
-        43,
         44
       ],
-      "mean_cv_macro_f1": 0.67953862479665,
-      "sd_across_seeds": 0.00492290274529939,
-      "mean_fold_sd": 0.05106616059857233,
-      "pooled_macro_f1_mean": 0.6797852289099096,
+      "mean_cv_macro_f1": 0.7307833053033533,
+      "sd_across_seeds": 0.0,
+      "mean_fold_sd": 0.005837053680207456,
+      "pooled_macro_f1_mean": 0.7307114368945345,
       "per_class_f1_mean": {
-        "negative": 0.7191204530906553,
-        "neutral": 0.5965500129097071,
-        "positive": 0.7236852207293666
+        "negative": 0.706021251475797,
+        "neutral": 0.6828395307218135,
+        "positive": 0.8032735284859931
       }
     },
     "3e-05": {
       "seeds": [
-        42,
-        43,
         44
       ],
-      "mean_cv_macro_f1": 0.6837506697851691,
-      "sd_across_seeds": 0.004186381342764943,
-      "mean_fold_sd": 0.038799106408128246,
-      "pooled_macro_f1_mean": 0.6841502704775168,
+      "mean_cv_macro_f1": 0.727048410492879,
+      "sd_across_seeds": 0.0,
+      "mean_fold_sd": 0.008414601369881427,
+      "pooled_macro_f1_mean": 0.7270470380580499,
       "per_class_f1_mean": {
-        "negative": 0.7305206496893035,
-        "neutral": 0.607543479911901,
-        "positive": 0.7143866818313459
+        "negative": 0.7022243482420474,
+        "neutral": 0.6801667659321025,
+        "positive": 0.79875
       }
     }
   },
-  "selected_learning_rate": 3e-05,
-  "test_exposure": "none"
+  "selected_learning_rate": 1e-05,
+  "test_exposure": "none",
+  "dev_fingerprint": "dbac44d08c91b3e2d400d480fdef9cd131a497b686b7434e596539494eb04ffe"
 }

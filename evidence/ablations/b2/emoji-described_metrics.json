@@ -1,12 +1,12 @@
 {
   "pooled": {
-    "n": 798,
-    "macro_f1": 0.6764153987738996,
-    "accuracy": 0.6729323308270677,
+    "n": 7809,
+    "macro_f1": 0.6848562399139221,
+    "accuracy": 0.687796132667435,
     "per_class_f1": {
-      "negative": 0.694980694980695,
-      "neutral": 0.6132879045996593,
-      "positive": 0.7209775967413442
+      "negative": 0.6863283036122543,
+      "neutral": 0.6145103239249858,
+      "positive": 0.7537300922045264
     },
     "confusion_matrix": {
       "labels": [
@@ -16,35 +16,35 @@
       ],
       "rows_true_cols_pred": [
         [
-          180,
-          78,
-          10
+          1501,
+          514,
+          99
         ],
         [
-          46,
-          180,
-          47
+          455,
+          1622,
+          470
         ],
         [
-          24,
-          56,
-          177
+          304,
+          596,
+          2248
         ]
       ]
     }
   },
   "per_fold_macro_f1": {
-    "0": 0.6595065627323692,
-    "1": 0.6854428864114094,
-    "2": 0.7106854488504878,
-    "3": 0.6568452068954245,
-    "4": 0.6691329739442947
+    "0": 0.6993765390287097,
+    "1": 0.6805742272859101,
+    "2": 0.6788979933935764,
+    "3": 0.6857118416818871,
+    "4": 0.6794908638422387
   },
-  "per_fold_macro_f1_mean": 0.6763226157667972,
-  "per_fold_macro_f1_std": 0.022236364809157524,
+  "per_fold_macro_f1_mean": 0.6848102930464643,
+  "per_fold_macro_f1_std": 0.008575899068455722,
   "binary_pos_neg_vs_B0": {
-    "n": 525,
-    "accuracy": 0.8571428571428571
+    "n": 5262,
+    "accuracy": 0.8487267198783732
   },
   "config": {
     "id": "B2-EMOJI-DESCRIBED",
@@ -61,14 +61,14 @@
     "test_exposure": "none",
     "model_commit": "daefdd1f6ae931839bce4d0f3db0a1a4265cd50f",
     "device": "cuda",
-    "posts_truncated_at_128_tokens": 18,
+    "posts_truncated_at_128_tokens": 225,
     "versions": {
       "python": "3.13.7",
       "torch": "2.15.0+cu134",
       "transformers": "5.22.1"
     }
   },
-  "runtime_seconds": 8.903316199999608,
+  "runtime_seconds": 21.318659799999296,
   "hardware": "CPU: AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD",
   "outputs": {
     "predictions": "C:\\Users\\John\\Documents\\GitHub\\CS271-Team4-ClassifyingSentiment\\evidence\\ablations\\b2\\emoji-described_predictions.csv",

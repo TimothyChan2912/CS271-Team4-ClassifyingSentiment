@@ -154,13 +154,15 @@ class RunSummaryTests(unittest.TestCase):
         self.assertEqual(json.loads(json_path.read_text()), report)
 
     def test_default_report_does_not_open_test_partition(self):
+        self.split_summary["excluded_comments"] = {"total": 2}
         (self.evidence / "split_summary.json").write_text(json.dumps(self.split_summary))
         (self.evidence / "prepare_data_counts.json").write_text('{"raw": 19}')
         with patch("src.run_summary.EVIDENCE", self.evidence), \
                 patch("src.run_summary.load_dev", return_value=self.dev), \
                 patch("src.run_summary.load_test") as load_test, redirect_stdout(StringIO()):
-            main(["--skip-b2"])
+            report = main(["--skip-b2"])
         load_test.assert_not_called()
+        self.assertEqual(report["split"]["excluded_comments"]["total"], 2)
 
     def test_final_b1_applies_ablation_to_both_train_and_test(self):
         model = Mock()
@@ -216,6 +218,23 @@ class RunSummaryTests(unittest.TestCase):
         self.assertEqual([tick.get_text() for tick in figure.axes[0].get_xticklabels()],
                          ["Negative\n(n=5)", "Neutral\n(n=5)", "Positive\n(n=5)"])
         make_figures.plt.close(figure)
+
+    def test_figures_use_only_selected_seeds_and_reject_partial_results(self):
+        from src import make_figures
+
+        for mode in ("raw", "removed", "described"):
+            folder = self.evidence / "proposed" / ("cv" if mode == "raw" else "ablation")
+            folder.mkdir(exist_ok=True)
+            for seed in (42, 43):
+                (folder / f"P_{mode}_lr2e-05_seed{seed}_metrics.json").write_text(json.dumps({"seed": seed}))
+            (folder / f"P_{mode}_lr2e-05_seed99_metrics.json").write_text("unrelated stale metrics")
+        with patch("src.make_figures.EVID", self.evidence):
+            reports = make_figures.dev_reports()
+            for method in ("P-raw", "P-removed", "P-described"):
+                self.assertEqual([report["seed"] for report in reports[method]], [42, 43])
+            (self.evidence / "proposed" / "cv" / "P_raw_lr2e-05_seed43_metrics.json").unlink()
+            with self.assertRaisesRegex(ValueError, "Missing selected-seed development metrics"):
+                make_figures.dev_reports()
 
 
 if __name__ == "__main__":

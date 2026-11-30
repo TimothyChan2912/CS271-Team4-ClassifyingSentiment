@@ -60,7 +60,7 @@ def main(argv=None):
             "emoji_mode": mode,
             "model_card_preprocessing": False,
             "partition": "dev",
-            "cross_validation": "5-fold stratified",
+            "cross_validation": "5-fold stratified with disjoint video/author groups",
             "test_exposure": "none",
             "config": config,
             "dev_fingerprint": dev_fingerprint(dev),

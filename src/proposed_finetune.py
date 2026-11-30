@@ -31,12 +31,12 @@ import numpy as np
 import pandas as pd
 
 if __package__:
-    from .data_io import load_dev, load_test
+    from .data_io import dev_fingerprint, load_dev, load_test
     from .emoji_processing import convert_emojis_to_text, remove_emojis
     from .metrics import LABELS, align_predictions, binary_pos_neg_accuracy, cv_report, score
     from .training_progress import TrainingProgress, training_run_counts
 else:
-    from data_io import load_dev, load_test
+    from data_io import dev_fingerprint, load_dev, load_test
     from emoji_processing import convert_emojis_to_text, remove_emojis
     from metrics import LABELS, align_predictions, binary_pos_neg_accuracy, cv_report, score
     from training_progress import TrainingProgress, training_run_counts
@@ -120,17 +120,19 @@ def checkpoint_record(path):
         raise ValueError(f"{path}: tokenizer files are missing")
     record = json.loads((path / "training_record.json").read_text())
     if (not isinstance(record, dict)
-            or not {"seed", "emoji_mode", "learning_rate", "config"}.issubset(record)
+            or not {"seed", "emoji_mode", "learning_rate", "config", "dev_fingerprint"}.issubset(record)
             or record["emoji_mode"] not in EMOJI
+            or not isinstance(record["dev_fingerprint"], str)
             or not isinstance(record["config"], dict)
             or "max_length" not in record["config"]):
         raise ValueError(f"{path}: training_record.json is incomplete or invalid")
     return record
 
 
-def require_final_checkpoints(cfg, seeds=None, modes=None):
+def require_final_checkpoints(cfg, seeds=None, modes=None, dev=None):
     """Validate the complete requested set before running any evaluation."""
     errors = []
+    fingerprint = dev_fingerprint(dev) if dev is not None else None
     for mode in [cfg["emoji_mode"], *(cfg["ablation_emoji_modes"] if modes is None else modes)]:
         for seed in seeds or cfg["seeds"]:
             path = checkpoint_path(mode, seed)
@@ -138,6 +140,9 @@ def require_final_checkpoints(cfg, seeds=None, modes=None):
                 record = checkpoint_record(path)
                 if record["emoji_mode"] != mode or record["seed"] != seed:
                     raise ValueError(f"{path}: saved seed or emoji mode does not match the requested model")
+                if fingerprint is not None and record["dev_fingerprint"] != fingerprint:
+                    raise ValueError(f"{path}: checkpoint training data does not match the current "
+                                     "development partition; it may include current test comments")
             except (OSError, ValueError) as exc:
                 errors.append(str(exc))
     if errors:
@@ -262,6 +267,7 @@ def run_and_save(dev, cfg, lr, seed, emoji_mode, device, subdir, **fns):
     oof.to_csv(folder / f"{name}_predictions.csv", index=False)
     result = {"method_id": f"P-{emoji_mode}", "run_id": name, "partition": "dev",
               "test_exposure": "none", "learning_rate": lr, "seed": seed,
+              "dev_fingerprint": dev_fingerprint(dev),
               "emoji_mode": emoji_mode, "config": cfg, **report,
               "train_log": logs, "runtime_seconds": round(runtime, 1),
               "hardware": hardware(device), "versions": versions()}
@@ -312,7 +318,7 @@ def cmd_cv(cfg, args, device, **fns):
     summary = {"selection_rule": "highest mean CV macro-F1 (mean over seeds of per-fold mean); "
                                  f"ties within {cfg['tie_tolerance']} broken by lower mean fold SD",
                "emoji_mode": cfg["emoji_mode"], "grid": grid, "selected_learning_rate": float(chosen),
-               "test_exposure": "none"}
+               "test_exposure": "none", "dev_fingerprint": dev_fingerprint(dev)}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "cv_grid.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({lr: round(s["mean_cv_macro_f1"], 4) for lr, s in grid.items()}),
@@ -320,18 +326,24 @@ def cmd_cv(cfg, args, device, **fns):
     return summary
 
 
-def selected_lr():
+def selected_lr(dev):
     path = OUT / "cv_grid.json"
-    if not path.exists():
-        sys.exit("Run `python src/proposed_finetune.py cv --train` first; it selects the learning rate.")
-    return json.loads(path.read_text())["selected_learning_rate"]
+    try:
+        grid = json.loads(path.read_text())
+        if grid.get("dev_fingerprint") != dev_fingerprint(dev):
+            raise ValueError("learning-rate selection does not match the current development partition")
+        return grid["selected_learning_rate"]
+    except (OSError, ValueError, KeyError) as exc:
+        sys.exit(f"Cannot reuse learning-rate selection: {exc}\n"
+                 "Run `python src/proposed_finetune.py cv --train` first to select it on the current split.")
 
 
 def cmd_ablation(cfg, args, device, **fns):
     if not args.train:
         sys.exit("Development ablations fit new models; rerun with --train. "
                  "Use run_all.py --proposed to reuse saved development results.")
-    dev, lr = load_dev(), selected_lr()
+    dev = load_dev()
+    lr = selected_lr(dev)
     seeds = args.seeds or cfg["seeds"]
     modes = args.modes or cfg["ablation_emoji_modes"]
     progress = TrainingProgress(training_run_counts(cfg, seeds=seeds, modes=modes)["ablation"])
@@ -353,6 +365,8 @@ def validate_saved_dev(cfg):
     dev = load_dev()
     try:
         grid = json.loads((OUT / "cv_grid.json").read_text())
+        if grid.get("dev_fingerprint") != dev_fingerprint(dev):
+            raise ValueError("saved development data or fold assignments do not match the current split")
         lr = grid["selected_learning_rate"]
         if set(grid["grid"][f"{lr:g}"]["seeds"]) != set(cfg["seeds"]):
             raise ValueError("saved development seeds do not match the configuration")
@@ -385,9 +399,12 @@ def cmd_final(cfg, args, device, train_fn=train_model, predict_fn=predict_probs)
     if not args.train:
         require_final_checkpoints(cfg, seeds=seeds, modes=modes)
     test = load_test()  # raises unless FINAL_EVAL=1
+    dev = load_dev()
     if args.train:
-        dev, lr = load_dev(), selected_lr()
+        lr = selected_lr(dev)
         progress = TrainingProgress(training_run_counts(cfg, seeds=seeds, modes=modes)["final"])
+    else:
+        require_final_checkpoints(cfg, seeds=seeds, modes=modes, dev=dev)
     for mode in [cfg["emoji_mode"], *modes]:
         for seed in seeds:
             path = checkpoint_path(mode, seed)
@@ -398,6 +415,7 @@ def cmd_final(cfg, args, device, train_fn=train_model, predict_fn=predict_probs)
                                            cfg, lr, seed, device)
                 record = {"learning_rate": lr, "seed": seed, "emoji_mode": mode, "config": cfg,
                           "trained_on": f"all {len(dev)} dev posts", "train_log": log,
+                          "dev_fingerprint": dev_fingerprint(dev),
                           "train_seconds": round(perf_counter() - started, 1)}
                 model.save_pretrained(path)
                 tok.save_pretrained(path)
@@ -408,7 +426,8 @@ def cmd_final(cfg, args, device, train_fn=train_model, predict_fn=predict_probs)
                 print(f"Loading saved checkpoint from {path} (no retraining)", flush=True)
                 tok, model, record = load_checkpoint(path, device)
                 meta = {"learning_rate": record["learning_rate"], "seed": seed, "emoji_mode": mode,
-                        "config": record["config"], "evaluated": "saved checkpoint, no retraining"}
+                        "config": record["config"], "evaluated": "saved checkpoint, no retraining",
+                        "dev_fingerprint": record["dev_fingerprint"]}
                 if "trained_on" in record:
                     meta["trained_on"] = record["trained_on"]
             probs = predict_fn(tok, model, test.text.map(EMOJI[mode]).tolist(), record["config"], device)
@@ -422,11 +441,21 @@ def cmd_final(cfg, args, device, train_fn=train_model, predict_fn=predict_probs)
 def cmd_eval_checkpoint(cfg, args, device):
     path = Path(args.path)
     test = load_test()
+    dev = load_dev()
+    try:
+        record = checkpoint_record(path)
+        if record["dev_fingerprint"] != dev_fingerprint(dev):
+            raise ValueError("checkpoint training data does not match the current development partition; "
+                             "it may include current test comments")
+    except (OSError, ValueError) as exc:
+        sys.exit(f"Cannot evaluate saved checkpoint {path}: {exc}\n"
+                 "Run final --train to train and save weights for the current split.")
     tok, model, record = load_checkpoint(path, device)
     probs = predict_probs(tok, model, test.text.map(EMOJI[record["emoji_mode"]]).tolist(),
                           record["config"], device)
     return score_test(test, probs, {"method_id": f"P-{record['emoji_mode']}", "seed": record["seed"],
                                     "evaluated": "saved checkpoint, no retraining",
+                                    "dev_fingerprint": record["dev_fingerprint"],
                                     "checkpoint": str(path), "hardware": hardware(device)},
                       f"checkpoint_{path.name}")
 

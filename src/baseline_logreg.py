@@ -1,6 +1,5 @@
 import argparse
 from datetime import datetime, timezone
-import hashlib
 import json
 from pathlib import Path
 import pickle
@@ -17,12 +16,12 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline, make_pipeline
 
 if __package__:
-    from .data_io import load_dev
+    from .data_io import dev_fingerprint, load_dev
     from .metrics import LABELS, align_predictions, binary_pos_neg_accuracy, cv_report
     from .emoji_processing import (convert_emojis_to_text, remove_emojis)
 
 else:
-    from data_io import load_dev
+    from data_io import dev_fingerprint, load_dev
     from metrics import LABELS, align_predictions, binary_pos_neg_accuracy, cv_report
     from emoji_processing import (convert_emojis_to_text, remove_emojis)
 
@@ -36,12 +35,6 @@ def make_model(config):
     tfidf = dict(config["tfidf"])
     tfidf["ngram_range"] = tuple(tfidf["ngram_range"])
     return make_pipeline(TfidfVectorizer(**tfidf), LogisticRegression(**config["classifier"]))
-
-
-def dev_fingerprint(dev):
-    """Identify the development texts, labels, and fold assignments, independent of row order."""
-    data = dev[["id", "text", "sentiment", "fold"]].sort_values("id")
-    return hashlib.sha256(data.to_json(orient="split", index=False).encode("utf-8")).hexdigest()
 
 
 def reuse_saved_dev(dev, config, prediction_file, metrics_file, emoji_mode="raw"):

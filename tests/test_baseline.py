@@ -24,10 +24,13 @@ class BaselineTests(unittest.TestCase):
              "partition": "dev", "fold": fold}
             for fold in range(5) for label in LABELS
         ] + [{"id": "protected", "text": None, "sentiment": "DO_NOT_SCORE", "partition": "test", "fold": -1}])
+        self.posts["published_at"] = pd.date_range("2024-01-01", periods=len(self.posts), freq="D", tz="UTC")
+        self.posts["video_id"] = "video_" + self.posts["id"]
+        self.posts["author_id"] = "author_" + self.posts["id"]
 
     def load(self, posts=None):
         posts = self.posts if posts is None else posts
-        data = BytesIO(posts[["id", "text", "sentiment"]].to_parquet(index=False))
+        data = BytesIO(posts[["id", "text", "sentiment", "published_at", "video_id", "author_id"]].to_parquet(index=False))
         split = StringIO(self.posts[["id", "partition", "fold"]].to_csv(index=False))
         with patch("src.data_io.CLEAN", data), patch("src.data_io.SPLIT", split):
             return load_dev()

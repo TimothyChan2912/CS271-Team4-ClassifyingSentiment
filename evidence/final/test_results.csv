@@ -1,10 +1,10 @@
 method,role,n_test,n_seeds,macro_f1,seed_sd,ci95_low,ci95_high,accuracy,f1_negative,f1_neutral,f1_positive,binary_pos_neg_accuracy
-B1,simple baseline (TF-IDF + logistic regression),200,1,0.521,0.0,0.4543,0.5893,0.52,0.4961,0.5068,0.56,0.6667
-B1-removed,B1 with emojis removed,200,1,0.521,0.0,0.4543,0.5893,0.52,0.4961,0.5068,0.56,0.6667
-B1-described,B1 with emojis as text,200,1,0.5502,0.0,0.477,0.6165,0.55,0.5344,0.5147,0.6015,0.7045
-B2,zero-shot TweetEval RoBERTa = P without fine-tuning,200,1,0.6873,0.0,0.6217,0.7484,0.685,0.7442,0.64,0.6777,0.803
-B2-removed,B2 with emojis removed,200,1,0.6961,0.0,0.63,0.7569,0.695,0.7669,0.649,0.6724,0.7955
-B2-described,B2 with emojis as text,200,1,0.6874,0.0,0.62,0.7489,0.685,0.7634,0.6267,0.6723,0.7879
-P-raw,"proposed: fine-tuned RoBERTa, emojis kept",200,3,0.7424,0.0134,0.6838,0.7974,0.7433,0.7704,0.7074,0.7495,0.8434
-P-removed,ablation: P with emojis removed,200,3,0.7274,0.0127,0.6647,0.7847,0.7283,0.7542,0.6949,0.7331,0.8308
-P-described,ablation: P with emojis as text,200,3,0.7432,0.003,0.6841,0.8,0.7433,0.7566,0.7185,0.7545,0.8409
+B1,simple baseline (TF-IDF + logistic regression),2197,1,0.5436,0.0,0.5221,0.5652,0.5426,0.5311,0.5404,0.5593,0.7087
+B1-removed,B1 with emojis removed,2197,1,0.5436,0.0,0.5221,0.5652,0.5426,0.5311,0.5404,0.5593,0.7087
+B1-described,B1 with emojis as text,2197,1,0.5588,0.0,0.5372,0.58,0.5567,0.5407,0.5435,0.5923,0.7378
+B2,zero-shot TweetEval RoBERTa = P without fine-tuning,2197,1,0.6501,0.0,0.6296,0.6695,0.6459,0.6485,0.6134,0.6886,0.8214
+B2-removed,B2 with emojis removed,2197,1,0.632,0.0,0.6106,0.6515,0.6295,0.6403,0.6143,0.6413,0.8058
+B2-described,B2 with emojis as text,2197,1,0.629,0.0,0.6077,0.6489,0.6249,0.6388,0.5861,0.6621,0.8172
+P-raw,"proposed: fine-tuned RoBERTa, emojis kept",2197,1,0.698,0.0,0.6793,0.7166,0.6964,0.7054,0.6687,0.7198,0.8342
+P-removed,ablation: P with emojis removed,2197,1,0.6805,0.0,0.6607,0.6999,0.6796,0.6948,0.6659,0.6809,0.8221
+P-described,ablation: P with emojis as text,2197,1,0.6872,0.0,0.668,0.7066,0.6855,0.6975,0.6585,0.7055,0.832

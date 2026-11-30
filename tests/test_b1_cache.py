@@ -219,9 +219,11 @@ class B1CacheTests(unittest.TestCase):
                 self.assertTrue(all(call.kwargs["train"] == train for call in run.call_args_list))
                 run_b2.assert_not_called()
         with patch.object(final_eval, "load_dev") as load_dev, \
+                patch.object(final_eval, "load_test", return_value=self.test) as load_test, \
                 patch.object(final_eval, "run_b1") as run, patch.object(final_eval, "aggregate"):
             final_eval.main(["--aggregate-only"])
         load_dev.assert_not_called()
+        load_test.assert_called_once()
         run.assert_not_called()
 
 

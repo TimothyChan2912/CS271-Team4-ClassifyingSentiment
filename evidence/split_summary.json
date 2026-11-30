@@ -1,54 +1,112 @@
 {
   "partition_sizes": {
-    "dev": 798,
-    "test": 200
+    "dev": 7809,
+    "test": 2197,
+    "excluded": 1329
   },
   "class_counts_by_partition": {
     "dev": {
-      "negative": 268,
-      "neutral": 273,
-      "positive": 257
+      "negative": 2114,
+      "neutral": 2547,
+      "positive": 3148
+    },
+    "excluded": {
+      "negative": 329,
+      "neutral": 470,
+      "positive": 530
     },
     "test": {
-      "negative": 67,
-      "neutral": 68,
-      "positive": 65
+      "negative": 710,
+      "neutral": 786,
+      "positive": 701
     }
   },
   "class_counts_by_fold": {
     "0": {
-      "negative": 54,
-      "neutral": 54,
-      "positive": 52
+      "negative": 423,
+      "neutral": 510,
+      "positive": 630
     },
     "1": {
-      "negative": 54,
-      "neutral": 54,
-      "positive": 52
+      "negative": 422,
+      "neutral": 509,
+      "positive": 629
     },
     "2": {
-      "negative": 54,
-      "neutral": 55,
-      "positive": 51
+      "negative": 423,
+      "neutral": 510,
+      "positive": 631
     },
     "3": {
-      "negative": 53,
-      "neutral": 55,
-      "positive": 51
+      "negative": 422,
+      "neutral": 509,
+      "positive": 629
     },
     "4": {
-      "negative": 53,
-      "neutral": 55,
-      "positive": 51
+      "negative": 424,
+      "neutral": 509,
+      "positive": 629
     }
   },
   "emoji_counts_by_partition": {
-    "dev": 152,
-    "test": 33
+    "dev": 1381,
+    "excluded": 396,
+    "test": 608
   },
+  "date_ranges_by_partition": {
+    "dev": {
+      "min": "2013-08-31T03:14:24+00:00",
+      "max": "2025-01-12T23:59:06+00:00"
+    },
+    "excluded": {
+      "min": "2018-05-05T16:32:05+00:00",
+      "max": "2025-01-12T23:56:54+00:00"
+    },
+    "test": {
+      "min": "2025-01-13T00:05:19+00:00",
+      "max": "2025-01-25T22:36:52+00:00"
+    }
+  },
+  "test_start_date": "2025-01-13",
+  "actual_test_size": 0.21956825904457325,
+  "usable_comments": 10006,
+  "requested_usable_comments": 10000,
+  "shortfall": 0,
+  "test_fraction_of_cleaned": 0.19382443758270843,
+  "excluded_comments": {
+    "total": 1329,
+    "shared_video_with_test": 1324,
+    "shared_author_with_test": 5,
+    "shared_both_with_test": 0
+  },
+  "group_counts_by_partition": {
+    "dev": {
+      "video_id": 3048,
+      "author_id": 7777
+    },
+    "excluded": {
+      "video_id": 494,
+      "author_id": 1327
+    },
+    "test": {
+      "video_id": 930,
+      "author_id": 2194
+    }
+  },
+  "development_connected_groups": 3024,
   "settings": {
     "seed": 42,
     "n_folds": 5,
-    "test_size": 0.2
+    "test_size": 0.2,
+    "split_method": "chronological",
+    "date_column": "published_at",
+    "date_granularity": "UTC calendar day",
+    "group_columns": [
+      "video_id",
+      "author_id"
+    ],
+    "overlap_policy": "exclude older comments sharing video or author with test",
+    "test_size_reference": "cleaned comments before overlap removal",
+    "cross_validation": "stratified connected video/author groups"
   }
 }
