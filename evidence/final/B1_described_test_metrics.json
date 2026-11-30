@@ -29,19 +29,19 @@
     }
   },
   "emoji_mode": "described",
-  "dev_fingerprint": "959e3b0e7c90967111329ae3786e2348d10c7780d8b7e0d3d34eb85888993992",
-  "trained_on": "all 798 dev posts",
+  "dev_fingerprint": "dbac44d08c91b3e2d400d480fdef9cd131a497b686b7434e596539494eb04ffe",
+  "trained_on": "all 7809 dev posts",
   "checkpoint": "C:\\Users\\John\\Documents\\GitHub\\CS271-Team4-ClassifyingSentiment\\checkpoints\\b1\\described.joblib",
   "evaluated": "newly trained model",
   "method_id": "B1-described",
   "partition": "test",
-  "n": 200,
-  "macro_f1": 0.5501869289298684,
-  "accuracy": 0.55,
+  "n": 2197,
+  "macro_f1": 0.5588130822962329,
+  "accuracy": 0.5566681838871188,
   "per_class_f1": {
-    "negative": 0.5343511450381679,
-    "neutral": 0.5147058823529411,
-    "positive": 0.6015037593984962
+    "negative": 0.5406859448554135,
+    "neutral": 0.543451652386781,
+    "positive": 0.5923016496465043
   },
   "confusion_matrix": {
     "labels": [
@@ -51,24 +51,24 @@
     ],
     "rows_true_cols_pred": [
       [
-        35,
-        18,
-        14
+        402,
+        227,
+        81
       ],
       [
-        19,
-        35,
-        14
+        228,
+        444,
+        114
       ],
       [
-        10,
-        15,
-        40
+        147,
+        177,
+        377
       ]
     ]
   },
   "binary_pos_neg_vs_B0": {
-    "n": 132,
-    "accuracy": 0.7045454545454546
+    "n": 1411,
+    "accuracy": 0.7377746279234585
   }
 }

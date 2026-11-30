@@ -123,12 +123,14 @@ def build_report(dev, test, split_summary, evidence, include_proposed=False, inc
             rows.append(row)
     return {
         "class_counts": counts,
+        "split": split_summary,
         "selected_learning_rate": selection[0] if selection else None,
         "proposed_seeds": selection[1] if selection else [],
         "notes": [
             "Development counts refer to unique training/validation posts, not a sum over folds.",
             "Dev macro-F1 and accuracy use pooled out-of-fold predictions; B2 is zero-shot.",
             "Test metrics use the held-out evaluation partition.",
+            "Excluded comments are omitted from all training, validation, and test metrics.",
             "Macro-F1 and accuracy include negative, neutral, and positive labels.",
             "Emoji accuracy uses posts with emojis in the original cleaned text for every variant.",
             "Proposed metrics are arithmetic means of per-seed metrics at the selected learning rate.",

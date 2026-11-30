@@ -1,5 +1,23 @@
 # Evaluation Protocol (v1)
 
+> Historical protocol for the earlier Social Media Sentiments experiment.
+> The active YouTube pipeline now uses a chronological holdout: comments on the
+> newest UTC dates form approximately 20% of cleaned data, and every test date must
+> be strictly later than every training/validation date. Whole dates stay
+> together; the boundary nearest 20% is chosen using dates/counts only, with
+> ties favoring the larger test set. Older comments sharing any video or author
+> with test are explicitly excluded. Five stratified development group folds
+> remain within the older dates, with every connected video/author group kept
+> in one fold. No video or author crosses any training/validation/test boundary.
+> `PublishedAt`, `VideoID`, and `AuthorChannelID` are preserved only for splitting
+> and validation, never as model inputs. Exclusion counts and actual partition
+> proportions are reported. Loaders enforce these rules, and saved model weights
+> must match the current development data.
+> `--datasize` now targets usable dev + test comments after exclusions: preparation
+> reads more raw records as needed and reports any shortfall at source exhaustion.
+> See `README.md` and `splits/README.md` for current reproduction instructions.
+> The v1 counts and scores below do not describe the new chronological split.
+
 **Project:** CS271, sentiment classification of social media posts (text and emojis)
 **Team:** Timothy Chan, John Brisebois, Shivam Shelar
 

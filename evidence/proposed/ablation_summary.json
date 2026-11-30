@@ -1,53 +1,47 @@
 {
-  "learning_rate": 3e-05,
+  "learning_rate": 1e-05,
   "full_method_emoji_mode": "raw",
   "conditions": {
     "raw": {
       "seeds": [
-        42,
-        43,
         44
       ],
-      "mean_cv_macro_f1": 0.6837506697851691,
-      "sd_across_seeds": 0.004186381342764943,
-      "mean_fold_sd": 0.038799106408128246,
-      "pooled_macro_f1_mean": 0.6841502704775168,
+      "mean_cv_macro_f1": 0.7385444557616008,
+      "sd_across_seeds": 0.0,
+      "mean_fold_sd": 0.006092721706981634,
+      "pooled_macro_f1_mean": 0.7385086616073698,
       "per_class_f1_mean": {
-        "negative": 0.7305206496893035,
-        "neutral": 0.607543479911901,
-        "positive": 0.7143866818313459
+        "negative": 0.7174265216385096,
+        "neutral": 0.6912939297124601,
+        "positive": 0.80680553347114
       }
     },
     "removed": {
       "seeds": [
-        42,
-        43,
         44
       ],
-      "mean_cv_macro_f1": 0.6808984809600332,
-      "sd_across_seeds": 0.004185315635174413,
-      "mean_fold_sd": 0.04146367079965834,
-      "pooled_macro_f1_mean": 0.6815609846093246,
+      "mean_cv_macro_f1": 0.7321696930750423,
+      "sd_across_seeds": 0.0,
+      "mean_fold_sd": 0.0075593766370313994,
+      "pooled_macro_f1_mean": 0.7321564455613051,
       "per_class_f1_mean": {
-        "negative": 0.7085458608088945,
-        "neutral": 0.6189798814159427,
-        "positive": 0.7171572116031366
+        "negative": 0.7120828538550058,
+        "neutral": 0.6864556713190486,
+        "positive": 0.797930811509861
       }
     },
     "described": {
       "seeds": [
-        42,
-        43,
         44
       ],
-      "mean_cv_macro_f1": 0.6793520316928067,
-      "sd_across_seeds": 0.006917857756017573,
-      "mean_fold_sd": 0.04079595546294876,
-      "pooled_macro_f1_mean": 0.6798598289259533,
+      "mean_cv_macro_f1": 0.7356701120421556,
+      "sd_across_seeds": 0.0,
+      "mean_fold_sd": 0.0059396494432264624,
+      "pooled_macro_f1_mean": 0.7356558053530221,
       "per_class_f1_mean": {
-        "negative": 0.7214325354294392,
-        "neutral": 0.6014043487576167,
-        "positive": 0.7167426025908042
+        "negative": 0.7162346521145976,
+        "neutral": 0.6846955128205128,
+        "positive": 0.8060372511239563
       }
     }
   }

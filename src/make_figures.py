@@ -72,10 +72,17 @@ def dev_reports(skip_b2=False):
         return out
     grid = json.loads(grid_path.read_text())
     lr = grid["selected_learning_rate"]
+    seeds = grid["grid"][f"{lr:g}"]["seeds"]
+    if not seeds or len(seeds) != len(set(seeds)):
+        raise ValueError("The selected learning rate must have a nonempty, unique seed list.")
     for mode in ("raw", "removed", "described"):
         folder = "cv" if mode == "raw" else "ablation"
-        files = sorted((EVID / "proposed" / folder).glob(f"P_{mode}_lr{lr:g}_seed*_metrics.json"))
-        if files:
+        files = [EVID / "proposed" / folder / f"P_{mode}_lr{lr:g}_seed{seed}_metrics.json" for seed in seeds]
+        present = [path.is_file() for path in files]
+        if any(present) and not all(present):
+            raise ValueError(f"Missing selected-seed development metrics for P-{mode}: "
+                             + ", ".join(str(path) for path, exists in zip(files, present) if not exists))
+        if all(present):
             out[f"P-{mode}"] = [json.loads(p.read_text()) for p in files]
     return out
 

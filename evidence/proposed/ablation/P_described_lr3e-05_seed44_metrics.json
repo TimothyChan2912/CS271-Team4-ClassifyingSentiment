@@ -5,6 +5,7 @@
   "test_exposure": "none",
   "learning_rate": 3e-05,
   "seed": 44,
+  "dev_fingerprint": "f7c35a5a6038262e89cf1dda88a52842c17ed4962cc19192cdf59911cbec2e1f",
   "emoji_mode": "described",
   "config": {
     "model_name": "cardiffnlp/twitter-roberta-base-sentiment",
@@ -22,8 +23,6 @@
     "max_grad_norm": 1.0,
     "class_weight": "balanced",
     "seeds": [
-      42,
-      43,
       44
     ],
     "n_folds": 5,
@@ -35,13 +34,13 @@
     "tie_tolerance": 0.005
   },
   "pooled": {
-    "n": 798,
-    "macro_f1": 0.6720379574023686,
-    "accuracy": 0.6729323308270677,
+    "n": 786,
+    "macro_f1": 0.7093567251461989,
+    "accuracy": 0.712468193384224,
     "per_class_f1": {
-      "negative": 0.717948717948718,
-      "neutral": 0.5911708253358925,
-      "positive": 0.7069943289224953
+      "negative": 0.7280701754385965,
+      "neutral": 0.6451612903225806,
+      "positive": 0.7548387096774194
     },
     "confusion_matrix": {
       "labels": [
@@ -51,129 +50,129 @@
       ],
       "rows_true_cols_pred": [
         [
-          196,
-          52,
-          20
+          166,
+          32,
+          26
         ],
         [
-          54,
-          154,
-          65
-        ],
-        [
-          28,
           42,
-          187
+          160,
+          55
+        ],
+        [
+          24,
+          47,
+          234
         ]
       ]
     }
   },
   "per_fold_macro_f1": {
-    "0": 0.6575433292225271,
-    "1": 0.638140018299071,
-    "2": 0.7554747949711359,
-    "3": 0.6686178255138527,
-    "4": 0.6401412432702939
+    "0": 0.7142500587268028,
+    "1": 0.7104915824915826,
+    "2": 0.6976307189542483,
+    "3": 0.6887984694564954,
+    "4": 0.7315769377625049
   },
-  "per_fold_macro_f1_mean": 0.6719834422553761,
-  "per_fold_macro_f1_std": 0.04834757801599649,
+  "per_fold_macro_f1_mean": 0.7085495534783268,
+  "per_fold_macro_f1_std": 0.016400106182195087,
   "binary_pos_neg_vs_B0": {
-    "n": 525,
-    "accuracy": 0.8476190476190476
+    "n": 529,
+    "accuracy": 0.8601134215500945
   },
   "train_log": {
     "0": [
       {
         "epoch": 1,
-        "train_loss": 0.78204
+        "train_loss": 0.75897
       },
       {
         "epoch": 2,
-        "train_loss": 0.45756
+        "train_loss": 0.45862
       },
       {
         "epoch": 3,
-        "train_loss": 0.27914
+        "train_loss": 0.23961
       },
       {
         "epoch": 4,
-        "train_loss": 0.14933
+        "train_loss": 0.1728
       }
     ],
     "1": [
       {
         "epoch": 1,
-        "train_loss": 0.8126
+        "train_loss": 0.78856
       },
       {
         "epoch": 2,
-        "train_loss": 0.48273
+        "train_loss": 0.49786
       },
       {
         "epoch": 3,
-        "train_loss": 0.24949
+        "train_loss": 0.28017
       },
       {
         "epoch": 4,
-        "train_loss": 0.1228
+        "train_loss": 0.17732
       }
     ],
     "2": [
       {
         "epoch": 1,
-        "train_loss": 0.79773
+        "train_loss": 0.74541
       },
       {
         "epoch": 2,
-        "train_loss": 0.49195
+        "train_loss": 0.45597
       },
       {
         "epoch": 3,
-        "train_loss": 0.29232
+        "train_loss": 0.23697
       },
       {
         "epoch": 4,
-        "train_loss": 0.16982
+        "train_loss": 0.14338
       }
     ],
     "3": [
       {
         "epoch": 1,
-        "train_loss": 0.77979
+        "train_loss": 0.75945
       },
       {
         "epoch": 2,
-        "train_loss": 0.51254
+        "train_loss": 0.46341
       },
       {
         "epoch": 3,
-        "train_loss": 0.29992
+        "train_loss": 0.27053
       },
       {
         "epoch": 4,
-        "train_loss": 0.18308
+        "train_loss": 0.16005
       }
     ],
     "4": [
       {
         "epoch": 1,
-        "train_loss": 0.78388
+        "train_loss": 0.7616
       },
       {
         "epoch": 2,
-        "train_loss": 0.50266
+        "train_loss": 0.47401
       },
       {
         "epoch": 3,
-        "train_loss": 0.26941
+        "train_loss": 0.2514
       },
       {
         "epoch": 4,
-        "train_loss": 0.1366
+        "train_loss": 0.14097
       }
     ]
   },
-  "runtime_seconds": 69.7,
+  "runtime_seconds": 71.1,
   "hardware": "Windows 11, AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD, device=cuda",
   "versions": {
     "python": "3.13.7",

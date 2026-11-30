@@ -40,7 +40,8 @@ class CheckpointTests(unittest.TestCase):
         for name in ("model.safetensors", "config.json", "tokenizer.json"):
             (path / name).write_text("test fixture")
         record = {"emoji_mode": mode, "seed": seed, "learning_rate": 3e-5,
-                  "config": {**self.cfg, "max_length": 64}, **updates}
+                  "config": {**self.cfg, "max_length": 64},
+                  "dev_fingerprint": proposed.dev_fingerprint(self.dev), **updates}
         (path / "training_record.json").write_text(json.dumps(record))
         return path
 
@@ -48,21 +49,21 @@ class CheckpointTests(unittest.TestCase):
         return [self.save_checkpoint(mode, seed)
                 for mode in ["raw", "removed", "described"] for seed in self.cfg["seeds"]]
 
-    def test_default_final_loads_all_weights_without_training_or_loading_dev(self):
+    def test_default_final_checks_training_data_and_loads_all_weights_without_training(self):
         paths = self.save_all_checkpoints()
         train = Mock(side_effect=AssertionError("default evaluation must never train"))
         predict = Mock(return_value=np.tile([0.1, 0.2, 0.7], (len(self.test), 1)))
         loader = Mock(side_effect=lambda path, device: (
             "tokenizer", "model", proposed.checkpoint_record(path)))
         with patch.object(proposed, "load_test", return_value=self.test), \
-                patch.object(proposed, "load_dev") as load_dev, \
+                patch.object(proposed, "load_dev", return_value=self.dev) as load_dev, \
                 patch.object(proposed, "selected_lr") as select_lr, \
                 patch.object(proposed, "load_checkpoint", loader), \
                 patch.object(proposed, "versions", return_value={}), \
                 redirect_stdout(StringIO()):
             proposed.cmd_final(self.cfg, self.args, "cpu", train_fn=train, predict_fn=predict)
         train.assert_not_called()
-        load_dev.assert_not_called()
+        load_dev.assert_called_once()
         select_lr.assert_not_called()
         self.assertEqual([call.args[0] for call in loader.call_args_list], paths)
         for path, call in zip(paths, predict.call_args_list):
@@ -115,7 +116,7 @@ class CheckpointTests(unittest.TestCase):
                 patch.object(proposed, "versions", return_value={}), redirect_stdout(StringIO()):
             proposed.cmd_final(self.cfg, self.args, "cpu", train_fn=train, predict_fn=predict)
         loader.assert_not_called()
-        self.assertEqual(train.call_count, 9)
+        self.assertEqual(train.call_count, len(paths))
         self.assertEqual([call.args[0] for call in model.save_pretrained.call_args_list], paths)
         self.assertEqual([call.args[0] for call in tok.save_pretrained.call_args_list], paths)
         for path in paths:
@@ -124,6 +125,7 @@ class CheckpointTests(unittest.TestCase):
             self.assertEqual(record["learning_rate"], 2e-5)
             self.assertEqual(record["config"], self.cfg)
             self.assertEqual(record["trained_on"], f"all {len(self.dev)} dev posts")
+            self.assertEqual(record["dev_fingerprint"], proposed.dev_fingerprint(self.dev))
 
     def test_loader_is_local_only_and_puts_model_in_evaluation_mode(self):
         path = self.save_checkpoint("raw", 42)
@@ -157,6 +159,7 @@ class CheckpointTests(unittest.TestCase):
         path = self.save_checkpoint("described", 42)
         self.args.path = str(path)
         with patch.object(proposed, "load_test", return_value=self.test), \
+                patch.object(proposed, "load_dev", return_value=self.dev), \
                 patch.object(proposed, "load_checkpoint", return_value=(
                     "tok", "model", proposed.checkpoint_record(path))), \
                 patch.object(proposed, "predict_probs") as predict, \
@@ -164,6 +167,46 @@ class CheckpointTests(unittest.TestCase):
             proposed.cmd_eval_checkpoint(self.cfg, self.args, "cpu")
         self.assertEqual(predict.call_args.args[3]["max_length"], 64)
         self.assertIn("grinning face", predict.call_args.args[2][0])
+
+    def test_final_rejects_any_stale_checkpoint_before_loading_or_predicting(self):
+        self.save_all_checkpoints()
+        # Even if every other checkpoint is valid, the entire evaluation must stop.
+        self.save_checkpoint("described", 44, dev_fingerprint="old-random-split")
+        with patch.object(proposed, "load_test", return_value=self.test), \
+                patch.object(proposed, "load_dev", return_value=self.dev), \
+                patch.object(proposed, "load_checkpoint") as loader:
+            train, predict = Mock(), Mock()
+            with self.assertRaisesRegex(SystemExit, "(?s)training data does not match.*--train"):
+                proposed.cmd_final(self.cfg, self.args, "cpu", train_fn=train, predict_fn=predict)
+            loader.assert_not_called()
+            train.assert_not_called()
+            predict.assert_not_called()
+            self.assertFalse(proposed.FINAL_OUT.exists())
+
+    def test_legacy_checkpoint_without_training_provenance_is_rejected(self):
+        path = self.save_checkpoint("raw", 42)
+        record_path = path / "training_record.json"
+        record = json.loads(record_path.read_text())
+        del record["dev_fingerprint"]
+        record_path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(SystemExit, "--train"):
+            proposed.require_final_checkpoints(self.cfg, seeds=[42], modes=[])
+
+    def test_eval_checkpoint_rejects_changed_training_data(self):
+        path = self.save_checkpoint("raw", 42)
+        self.args.path = str(path)
+        for column in ["id", "text", "sentiment", "fold"]:
+            changed = self.dev.copy()
+            changed.loc[0, column] = -1 if column == "fold" else "changed"
+            with self.subTest(column=column), \
+                    patch.object(proposed, "load_test", return_value=self.test), \
+                    patch.object(proposed, "load_dev", return_value=changed), \
+                    patch.object(proposed, "load_checkpoint") as loader, \
+                    patch.object(proposed, "predict_probs") as predict:
+                with self.assertRaisesRegex(SystemExit, "(?s)training data does not match.*--train"):
+                    proposed.cmd_eval_checkpoint(self.cfg, self.args, "cpu")
+                loader.assert_not_called()
+                predict.assert_not_called()
 
     def test_missing_or_stale_dev_results_request_training(self):
         with patch.object(proposed, "load_dev", return_value=self.dev):
@@ -173,13 +216,14 @@ class CheckpointTests(unittest.TestCase):
             with redirect_stdout(StringIO()):
                 proposed.validate_saved_dev(self.cfg)
             self.dev.loc[0, "id"] = "changed_dataset"
-            with self.assertRaisesRegex(SystemExit, "(?s)IDs do not match.*--train"):
+            with self.assertRaisesRegex(SystemExit, "(?s)do not match the current split.*--train"):
                 proposed.validate_saved_dev(self.cfg)
 
     def save_dev_results(self):
         proposed.OUT.mkdir()
         (proposed.OUT / "cv_grid.json").write_text(json.dumps({
-            "selected_learning_rate": 3e-5, "grid": {"3e-05": {"seeds": self.cfg["seeds"]}}}))
+            "selected_learning_rate": 3e-5, "grid": {"3e-05": {"seeds": self.cfg["seeds"]}},
+            "dev_fingerprint": proposed.dev_fingerprint(self.dev)}))
         probs = np.tile([0.1, 0.2, 0.7], (len(self.dev), 1))
         for mode in ("raw", "removed", "described"):
             folder = proposed.OUT / ("cv" if mode == "raw" else "ablation")
@@ -187,6 +231,29 @@ class CheckpointTests(unittest.TestCase):
             for seed in self.cfg["seeds"]:
                 proposed.prediction_frame(self.dev, probs).to_csv(
                     folder / f"P_{mode}_lr3e-05_seed{seed}_predictions.csv", index=False)
+
+    def test_learning_rate_selection_requires_current_training_and_validation_data(self):
+        self.save_dev_results()
+        self.assertEqual(proposed.selected_lr(self.dev), 3e-5)
+        changed = self.dev.copy()
+        changed.loc[0, "id"] = "changed"
+        with self.assertRaisesRegex(SystemExit, "(?s)selection does not match.*cv --train"):
+            proposed.selected_lr(changed)
+        path = proposed.OUT / "cv_grid.json"
+        legacy = json.loads(path.read_text())
+        del legacy["dev_fingerprint"]
+        path.write_text(json.dumps(legacy))
+        with self.assertRaisesRegex(SystemExit, "cv --train"):
+            proposed.selected_lr(self.dev)
+
+    def test_cv_records_the_data_used_for_model_selection(self):
+        args = SimpleNamespace(train=True, seeds=[42], lrs=[2e-5])
+        with patch.object(proposed, "load_dev", return_value=self.dev), \
+                patch.object(proposed, "run_and_save", return_value={"seed": 42}), \
+                patch.object(proposed, "summarize", return_value={"mean_cv_macro_f1": 0.5, "mean_fold_sd": 0.1}), \
+                redirect_stdout(StringIO()):
+            proposed.cmd_cv(self.cfg, args, "cpu")
+        self.assertEqual(proposed.selected_lr(self.dev), 2e-5)
 
     def run_runner(self, options):
         with patch.object(sys, "argv", ["run_all.py", *options]), \
@@ -221,7 +288,8 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual([call.args[0][1:] for call in proposed_calls], [
             ["src/proposed_finetune.py", command, "--train"] for command in ("cv", "ablation", "final")])
         for call in proposed_calls:
-            self.assertEqual(call.kwargs["env"]["PROPOSED_TRAINING_TOTAL"], "84")
+            self.assertEqual(call.kwargs["env"]["PROPOSED_TRAINING_TOTAL"],
+                             str(sum(proposed.training_run_counts(self.cfg).values())))
 
     def test_runner_train_without_proposed_stage_only_retrains_b1(self):
         calls = self.run_runner(["--train", "--skip-b2"])

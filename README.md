@@ -33,41 +33,80 @@ curl -fL "https://huggingface.co/datasets/AmaanP314/youtube-comment-sentiment/re
 ```
 
 Required columns are
-`CommentID`, `CommentText`, and `Sentiment`; video, author, and
-engagement metadata are excluded from model inputs.
+`CommentID`, `CommentText`, `Sentiment`, `PublishedAt`, `VideoID`, and
+`AuthorChannelID`. Stable channel IDs identify authors; display names are not used.
+Publication timestamps
+are converted to UTC (timestamps without a timezone are treated as UTC) and used
+only for splitting. Video, author, date, and engagement metadata are excluded
+from model inputs. Missing/invalid dates or empty video/author IDs on usable
+comments stop preparation because separation cannot be verified for those rows.
 
-`--datasize` is a positive integer limiting the **first N CSV records read before
-cleaning**, including records with multiline comments. It defaults to `10000`.
-If the file has fewer records, all available records are used. The final dataset
-can be smaller after filtering and deduplication.
+`--datasize` is a positive integer targeting **usable development + test comments
+after cleaning and all leakage exclusions**. It defaults to `10000`. Preparation
+reads a deterministic prefix of the CSV, then reads more records as needed until
+the target is reached. Batch sizes adapt to the observed retention rate, so the
+result can exceed the target. Multiline comments count as single CSV records.
+If the source runs out first, preparation reports the available usable count and
+shortfall; it never relaxes date, video, author, or fold constraints. If no valid
+split is possible, preparation stops before experiments run.
 
-The cleaner trims comment whitespace and standardizes the existing positive,
+The cleaner first excludes synthetic comments whose trimmed `CommentID` ends in
+`_aug`. These rows never affect deduplication, label conflicts, date/video/author
+checks, or any training, validation, or test partition. Preparation reads more
+records as needed to meet `--datasize` using original comments only.
+It then trims comment whitespace and standardizes the existing positive,
 negative, and neutral labels. It removes empty comments (including URL/mention-only
 comments), missing/unsupported labels, normalized duplicates, and all copies of
-texts with conflicting labels. Duplicate comparison ignores case, URLs, mentions,
-and repeated whitespace; the retained model text preserves casing, punctuation,
+texts with conflicting labels. It also excludes all versions of a reused comment
+ID when different texts survive deduplication under that ID. Duplicate comparison ignores case, URLs, mentions,
+and repeated whitespace; the earliest dated copy is retained, with source ID as
+a deterministic tie breaker. The retained model text preserves casing, punctuation,
 URLs, mentions, and emojis. The old emotion map is not used.
 
 Cleaned data is saved as Apache Parquet at `data/processed/clean.parquet` with
-columns `id`, `text`, and `sentiment`. IDs are `youtube_<CommentID>`.
+columns `id`, `text`, `sentiment`, `published_at`, `video_id`, and `author_id`.
+IDs are `youtube_<CommentID>`.
 The raw CSV is unchanged. `evidence/prepare_data_counts.json` records the
-requested limit, rows actually read, cleaning counts, class counts, and the
-full raw-file SHA-256.
+requested usable target, rows actually read, cleaning counts, class counts, the
+usable count, exclusions, shortfall/source exhaustion, and full raw-file SHA-256.
+`dropped_augmented_ids` counts synthetic rows removed from the records read;
+`after_augmented_removed` counts the original rows before other cleaning steps.
+`final` is the number remaining after cleaning; `usable_comments` is the number
+actually assigned to development or test. The cleaned file also records the
+requested target so the split report can reproduce the audit.
 
 # Baseline Run Routes
 Run everything from the repository root.
 
 ```bash
-python run_all.py                       # first 10,000 raw comments
-python run_all.py --datasize 20000      # first 20,000 raw comments
+python run_all.py                       # target 10,000 usable comments
+python run_all.py --datasize 20000      # target 20,000 usable comments
+python run_all.py --datasize 100000     # target 100,000 usable comments
 python run_all.py --datasize 1000 --skip-b2  # smaller CPU-only baseline run
 python run_all.py --skip-b2 --train         # force fresh B1 development training
 ```
 
-Every run cleans the selected input, regenerates and verifies the deterministic
-80/20 dev/test split, then runs the baselines and their emoji ablations. Development uses five stratified
-folds. A sample too small to represent all three classes in the split/folds stops
-with a request to increase `--datasize`. `--remake-split` is still accepted
+Every run cleans the selected input, regenerates and verifies a deterministic
+chronological dev/test split, then runs the baselines and their emoji ablations.
+The newest UTC calendar dates form the test set: **every test comment must be
+dated strictly after every training/validation comment**. Whole dates stay
+together, and the date boundary closest to 20% of cleaned comments is selected without
+using sentiment labels; equally close boundaries favor the larger test set.
+
+**Videos and authors must also be disjoint across every evaluation boundary.**
+Older comments sharing either `video_id` or `author_id` with any test comment
+are assigned `partition=excluded`, `fold=-1`. They remain in the saved split
+for auditing and are omitted from training, validation, and testing. The test
+cohort keeps its chronological cutoff. This can exclude substantial data, so
+the test share of retained comments can be much larger than 20%.
+
+Development uses five stratified group folds (seed 42), all within the older
+dates. Comments linked by either a shared video or a shared author, including
+transitive links, stay in one fold. At least two dates, all three test classes,
+and five independent development groups per class are required; every generated
+fold must contain all three classes. Preparation reads more rows when the current
+sample cannot support the split; it fails if the source cannot supply a valid
+split. Groups and dates are never mixed to balance labels. `--remake-split` is still accepted
 for compatibility, but split regeneration is now automatic.
 
 B1 reuses saved development predictions by default. Missing results or results
@@ -86,8 +125,15 @@ Add `--train` to force fresh B1 cross-validation, including both emoji ablations
 | Consolidated report | Automatic at the end of `run_all.py` | `evidence/run_summary.csv`, `evidence/run_summary.json` |
 
 All baselines score the dev partition only, load data through `src/data_io.py`,
-and compute metrics through `src/metrics.py`. Row counts are validated against
-the generated split rather than fixed dataset sizes.
+and compute metrics through `src/metrics.py`. The loaders validate IDs and the
+strict date boundary, video/author separation, and fold separation even when
+experiment scripts are run directly. `evidence/split_summary.json` records UTC
+date ranges, group counts, excluded counts/reasons, the first test date,
+`test_fraction_of_cleaned`, and `actual_test_size` (test / (dev + test), excluding
+discarded comments).
+It also records `usable_comments`, the requested usable target, and any shortfall.
+Regenerate both cleaned data and the split when upgrading from an earlier
+split policy, then rerun experiments for new scores.
 
 The committed results, `configs/PROTOCOL.md`, and `evidence/EVIDENCE_RECORD.md`
 describe the earlier Social Media Sentiments dataset. They are historical results,
@@ -109,7 +155,11 @@ development predictions and loads the final weights from
 `checkpoints/proposed_<emoji_mode>_seed<seed>/`. Each checkpoint includes the model,
 tokenizer, and `training_record.json`. Missing or incomplete required checkpoints
 stop the run before data preparation, with instructions to provide the weights or
-use `--train`. Development predictions must match the current data split.
+use `--train`. Development predictions must match the current data split. Saved
+weights must also have a matching `dev_fingerprint` in `training_record.json`,
+identifying the training/validation IDs, texts, labels, and folds. Old checkpoints
+without this record, or trained on a different split, require retraining with
+`--train`; this also applies to `eval-checkpoint`.
 
 To force fresh proposed-model cross-validation, emoji ablations, and final training:
 
@@ -138,11 +188,15 @@ or development results are missing or stale; the proposed model still requires
 explicit `--train` when its weights are missing. B2 uses its pretrained zero-shot
 weights. With `--final --train` and no `--proposed`, the proposed models use the
 previously selected learning rate while B1 reruns its development and final fits.
+Learning-rate selection must carry a matching development fingerprint in
+`cv_grid.json`; rerun `cv --train` (or `--proposed --train` through the runner)
+after changing the split so tuning cannot reuse future test comments.
 
 `evidence/run_summary.csv` contains nine rows: B1, B2, and proposed, each
 with `raw` (emojis kept), `removed`, and `described` (English emoji names).
 The companion JSON includes the same rows, grouped class counts, the selected
-learning rate/seeds, input provenance, and metric definitions.
+learning rate/seeds, input provenance, the split audit (including excluded
+comments), and metric definitions.
 
 Each row includes:
 
@@ -167,6 +221,22 @@ its ablations. Final evaluation now evaluates both baseline ablations as well.
 Rebuild the report from existing predictions with `python src/run_summary.py`,
 adding the same `--proposed` / `--skip-b2` flags; to include test results, add
 `--final` and set `FINAL_EVAL=1`.
+
+Final aggregation uses only the seeds in `configs/proposed_finetune.json`;
+`src/final_eval.py --seeds 44` can override that selection. Prediction files from
+unselected seeds may remain on disk and are ignored. Every selected file must
+exist and match the current test IDs, labels, and folds. Development figures
+likewise use only the seeds recorded for the selected learning rate in `cv_grid.json`.
+
+To finish reporting after model evaluation has already completed, without
+repeating training or inference, run in PowerShell:
+
+```powershell
+$env:FINAL_EVAL = "1"
+python src/final_eval.py --aggregate-only
+python src/run_summary.py --proposed --final
+python src/make_figures.py
+```
 
 
 ## B1 implementation and reproduction
@@ -197,6 +267,7 @@ evaluation reuses the out-of-fold predictions instead.
 `src/run_b1_emoji_ablation.py`, and `src/final_eval.py`. It forces fresh fits for the
 B1 stages that each command runs. `src/final_eval.py --aggregate-only` only rebuilds
 the result tables from predictions and performs no model training or loading.
+It still requires `FINAL_EVAL=1` to validate predictions against the current test partition.
 
 B1 writes directly to `evidence/`, producing `b1_logreg_predictions.csv`
 (one held-out prediction per dev comment, with `p_negative`, `p_neutral`, and `p_positive`)

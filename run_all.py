@@ -1,7 +1,7 @@
 """One-command reproduction of the study.
 
     python run_all.py                  # clean -> split -> baselines/ablations -> summary (dev)
-    python run_all.py --datasize 20000 # use up to 20,000 raw CSV records before cleaning
+    python run_all.py --datasize 20000 # target 20,000 usable comments after exclusions
     python run_all.py --skip-b2        # skip the TweetEval model (no download)
     python run_all.py --skip-b2 --train # force fresh B1 development cross-validation
     python run_all.py --proposed       # also: reuse P development results
@@ -35,7 +35,7 @@ def run(script, *args, out_file=None, env=None):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--datasize", type=int, default=10000,
-                    help="maximum raw YouTube CSV records to read before cleaning (default: 10000)")
+                    help="target usable dev + test comments after all exclusions (default: 10000)")
     ap.add_argument("--remake-split", action="store_true",
                     help="accepted for compatibility; the split is now regenerated on every run")
     ap.add_argument("--skip-b2", action="store_true")
@@ -56,7 +56,7 @@ if __name__ == "__main__":
             require_final_checkpoints(cfg)
 
     run("src/data_cleaning.py", "--datasize", str(args.datasize))
-    # A different input size changes IDs/partitions, so never reuse a stale split.
+    # Always rebuild the chronological holdout for the selected comments/dates.
     run("src/make_split.py")
     run("src/check_split.py", out_file="evidence/split_check_output.txt")
     if args.proposed and not args.train:

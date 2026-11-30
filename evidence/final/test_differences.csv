@@ -1,5 +1,5 @@
 comparison,macro_f1_difference,ci95_low,ci95_high,share_of_resamples_above_zero
-P-raw minus B1,0.2215,0.1512,0.2912,1.0
-P-raw minus B2,0.0552,0.0073,0.1072,0.986
-P-raw minus P-removed,0.015,-0.0131,0.0434,0.857
-P-raw minus P-described,-0.0008,-0.0253,0.0228,0.474
+P-raw minus B1,0.1544,0.1325,0.1775,1.0
+P-raw minus B2,0.0478,0.0298,0.0663,1.0
+P-raw minus P-removed,0.0175,0.0064,0.0283,1.0
+P-raw minus P-described,0.0108,0.0008,0.0209,0.984

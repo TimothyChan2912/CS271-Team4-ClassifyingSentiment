@@ -1,19 +1,30 @@
 {
-  "raw": 1000,
-  "after_empty_removed": 1000,
+  "raw": 13475,
+  "dropped_augmented_ids": 1966,
+  "after_augmented_removed": 11509,
+  "after_empty_removed": 11506,
   "dropped_invalid_sentiment": 0,
-  "conflicting_groups": 0,
-  "conflicting_rows": 0,
-  "duplicates_removed": 2,
-  "after_dedup": 998,
-  "final": 998,
+  "conflicting_groups": 15,
+  "conflicting_rows": 72,
+  "duplicates_removed": 99,
+  "ambiguous_id_groups": 0,
+  "ambiguous_id_rows": 0,
+  "after_dedup": 11335,
+  "final": 11335,
   "class_counts": {
-    "neutral": 341,
-    "negative": 335,
-    "positive": 322
+    "positive": 4379,
+    "neutral": 3803,
+    "negative": 3153
   },
-  "posts_with_emoji": 185,
+  "posts_with_emoji": 2385,
   "raw_file": "data/raw/youtube-comments-sentiment.csv",
   "raw_sha256": "368b41f5675f0bd2313ab41c7f524489c54cb8792e31e24a87091c70c118c3fe",
-  "datasize_requested": 1000
+  "datasize_requested": 10000,
+  "datasize_mode": "usable_comments",
+  "usable_comments": 10006,
+  "split_excluded": 1329,
+  "target_reached": true,
+  "shortfall": 0,
+  "source_exhausted": false,
+  "preparation_passes": 3
 }

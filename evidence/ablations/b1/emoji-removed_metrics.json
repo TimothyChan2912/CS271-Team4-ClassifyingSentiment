@@ -4,7 +4,7 @@
   "emoji_mode": "removed",
   "model_card_preprocessing": false,
   "partition": "dev",
-  "cross_validation": "5-fold stratified",
+  "cross_validation": "5-fold stratified with disjoint video/author groups",
   "test_exposure": "none",
   "config": {
     "data_version": "youtube-comments-sentiment",
@@ -35,21 +35,21 @@
       "tol": 1e-06
     }
   },
-  "dev_fingerprint": "959e3b0e7c90967111329ae3786e2348d10c7780d8b7e0d3d34eb85888993992",
+  "dev_fingerprint": "dbac44d08c91b3e2d400d480fdef9cd131a497b686b7434e596539494eb04ffe",
   "primary_metric": {
     "name": "macro_f1",
-    "value": 0.5369281018613302,
+    "value": 0.6180600121124106,
     "direction": "higher_is_better",
     "units": "unitless_0_to_1"
   },
   "pooled": {
-    "n": 798,
-    "macro_f1": 0.5369281018613302,
-    "accuracy": 0.5363408521303258,
+    "n": 7809,
+    "macro_f1": 0.6180600121124106,
+    "accuracy": 0.6237674478166219,
     "per_class_f1": {
-      "negative": 0.5385996409335727,
-      "neutral": 0.4772727272727273,
-      "positive": 0.5949119373776908
+      "negative": 0.580834556510799,
+      "neutral": 0.5685997171145686,
+      "positive": 0.7047457627118644
     },
     "confusion_matrix": {
       "labels": [
@@ -59,37 +59,37 @@
       ],
       "rows_true_cols_pred": [
         [
-          150,
-          79,
-          39
+          1385,
+          488,
+          241
         ],
         [
-          84,
-          126,
-          63
+          708,
+          1407,
+          432
         ],
         [
-          55,
-          50,
-          152
+          562,
+          507,
+          2079
         ]
       ]
     }
   },
   "per_fold_macro_f1": {
-    "0": 0.537631828859899,
-    "1": 0.5378628088372747,
-    "2": 0.5759820631273965,
-    "3": 0.5278933444413905,
-    "4": 0.49253034547152197
+    "0": 0.594695429236864,
+    "1": 0.6346955767258832,
+    "2": 0.6204214663053434,
+    "3": 0.6204321406994523,
+    "4": 0.6199548637532456
   },
-  "per_fold_macro_f1_mean": 0.5343800781474964,
-  "per_fold_macro_f1_std": 0.029777954468219535,
+  "per_fold_macro_f1_mean": 0.6180398953441577,
+  "per_fold_macro_f1_std": 0.014469257429244908,
   "binary_pos_neg_vs_B0": {
-    "n": 525,
-    "accuracy": 0.7352380952380952
+    "n": 5262,
+    "accuracy": 0.7784112504751045
   },
-  "runtime_seconds": 0.8138031999988016,
+  "runtime_seconds": 14.406643900001654,
   "hardware": "CPU: AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD",
   "outputs": {
     "predictions": "C:\\Users\\John\\Documents\\GitHub\\CS271-Team4-ClassifyingSentiment\\evidence\\ablations\\b1\\emoji-removed_predictions.csv",

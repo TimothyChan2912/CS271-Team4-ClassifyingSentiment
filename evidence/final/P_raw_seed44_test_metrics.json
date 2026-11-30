@@ -1,5 +1,5 @@
 {
-  "learning_rate": 3e-05,
+  "learning_rate": 1e-05,
   "seed": 44,
   "emoji_mode": "raw",
   "config": {
@@ -18,8 +18,6 @@
     "max_grad_norm": 1.0,
     "class_weight": "balanced",
     "seeds": [
-      42,
-      43,
       44
     ],
     "n_folds": 5,
@@ -30,26 +28,27 @@
     ],
     "tie_tolerance": 0.005
   },
-  "trained_on": "all 798 dev posts",
+  "trained_on": "all 7809 dev posts",
   "train_log": [
     {
       "epoch": 1,
-      "train_loss": 0.78242
+      "train_loss": 0.6828
     },
     {
       "epoch": 2,
-      "train_loss": 0.48554
+      "train_loss": 0.54665
     },
     {
       "epoch": 3,
-      "train_loss": 0.27032
+      "train_loss": 0.42921
     },
     {
       "epoch": 4,
-      "train_loss": 0.15356
+      "train_loss": 0.34489
     }
   ],
-  "train_seconds": 17.2,
+  "dev_fingerprint": "dbac44d08c91b3e2d400d480fdef9cd131a497b686b7434e596539494eb04ffe",
+  "train_seconds": 182.7,
   "method_id": "P-raw",
   "run_id": "P_raw_seed44",
   "checkpoint": "C:\\Users\\John\\Documents\\GitHub\\CS271-Team4-ClassifyingSentiment\\checkpoints\\proposed_raw_seed44",
@@ -60,13 +59,13 @@
     "transformers": "5.22.1"
   },
   "partition": "test",
-  "n": 200,
-  "macro_f1": 0.7547010431369965,
-  "accuracy": 0.755,
+  "n": 2197,
+  "macro_f1": 0.697979173160176,
+  "accuracy": 0.6964041875284479,
   "per_class_f1": {
-    "negative": 0.782608695652174,
-    "neutral": 0.7218045112781954,
-    "positive": 0.7596899224806202
+    "negative": 0.7053824362606232,
+    "neutral": 0.6687306501547987,
+    "positive": 0.719824433065106
   },
   "confusion_matrix": {
     "labels": [
@@ -76,24 +75,24 @@
     ],
     "rows_true_cols_pred": [
       [
-        54,
-        8,
-        5
+        498,
+        150,
+        62
       ],
       [
-        10,
-        48,
-        10
+        134,
+        540,
+        112
       ],
       [
-        7,
-        9,
-        49
+        70,
+        139,
+        492
       ]
     ]
   },
   "binary_pos_neg_vs_B0": {
-    "n": 132,
-    "accuracy": 0.8636363636363636
+    "n": 1411,
+    "accuracy": 0.8341601700921333
   }
 }

@@ -1,1 +1,5 @@
 All split checks passed.
+Latest training/validation date: 2025-01-12 UTC; earliest test date: 2025-01-13 UTC.
+No videos or authors are shared across dev/test or training/validation folds.
+Excluded 1329 older comments sharing a video or author with test.
+Usable comments: 10,006; requested target: 10,000.
